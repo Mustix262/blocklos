@@ -162,3 +162,7 @@ a { color: var(--accent2); }
 .page h1 { font-size: 1.5rem; margin: 10px 0 16px; }
 .page h2 { font-size: 1.1rem; margin: 20px 0 6px; }
 mark { background: #3a2c0e; color: var(--warn); padding: 0 4px; border-radius: 4px; }
+
+/* Schnell-Buttons (eigene Spiele) */
+.stepper.quick { flex-wrap: wrap; margin-top: 6px; }
+.card > .name-input { display: block; width: 100%; }

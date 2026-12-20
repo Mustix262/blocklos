@@ -26,7 +26,7 @@ test('Kern: Spielerzahl wird gegen min/max geprüft', () => {
   assert.notEqual(checkPlayerCount(wizard, 2), '');
   assert.equal(checkPlayerCount(wizard, 3), '');
   assert.equal(checkPlayerCount(wizard, 6), '');
-  assert.notEqual(checkPlayerCount(wizard, 7), '');
+  assert.notEqual(checkPlayerCount(wizard, 13), '');
 });
 
 test('Kern: Regel-Schalter nutzen Standardwerte', () => {

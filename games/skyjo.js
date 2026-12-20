@@ -31,6 +31,7 @@ export default {
   rotationLabel: 'Geber',
   winner: 'lowest',
   options: [],
+  manualEnd: false,
 
   totalRounds: () => null, // offen – endet über isGameOver
 
@@ -70,6 +71,8 @@ export default {
     return `⚑ ${s}${doubled ? ' ×2' : ''}`;
   },
   summaryHint: 'Kartensumme · ⚑ = hat beendet · ×2 = verdoppelt',
+
+  setupNote: () => '',
 
   playerNote(stepId, data, i, ctx) {
     if (i !== data.ender || !validEnder(data.ender, ctx.numPlayers)) return '';

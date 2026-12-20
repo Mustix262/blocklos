@@ -19,6 +19,9 @@ export const GAME_INTERFACE = {
   totalRounds: 'function',
   summary: 'function',
   summaryHint: 'string',
+  playerNote: 'function', // Zusatzinfo unter dem Namen während der Eingabe ('' = keine)
+  setupNote: 'function', // Hinweis auf dem Startbildschirm je Spielerzahl ('' = keiner)
+  manualEnd: 'boolean', // true = Button „Spiel beenden“ anzeigen
 };
 
 /** Liefert eine Liste von Fehlern; leer = Modul erfüllt die Schnittstelle. */
@@ -47,6 +50,9 @@ export function checkGameModule(game) {
     for (const f of step.fields) {
       if (typeof f.key !== 'string' || !['number', 'player'].includes(f.type)) {
         problems.push(`Feld in Schritt ${step.id}: key und type ("number"/"player") nötig`);
+      }
+      if (f.quick !== undefined && !(Array.isArray(f.quick) && f.quick.every(Number.isInteger))) {
+        problems.push(`Feld ${f.key}: quick muss eine Liste ganzer Zahlen sein`);
       }
     }
   }

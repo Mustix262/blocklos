@@ -2,7 +2,7 @@
  * Service Worker: speichert alle Dateien für den Offline-Betrieb.
  * Bei Änderungen an der App VERSION erhöhen und neue Dateien in FILES eintragen.
  */
-const VERSION = 'blocklos-v2';
+const VERSION = 'blocklos-v3';
 const FILES = [
   './',
   './index.html',
@@ -12,9 +12,11 @@ const FILES = [
   './manifest.webmanifest',
   './js/app.js',
   './js/core.js',
+  './js/storage.js',
   './games/index.js',
   './games/wizard.js',
   './games/skyjo.js',
+  './games/custom.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
