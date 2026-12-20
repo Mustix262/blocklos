@@ -6,7 +6,7 @@ Blocklos ersetzt den Papier-Punkteblock bei Kartenspielen – als Web-App fürs 
 Aktuell dabei: ein Punkteblock für Wizard und ein Punkteblock für Skyjo. Weitere Spiele lassen sich als
 eigenes Modul ergänzen.
 
-**Live-Version:** https://Mustix262.github.io/blocklos/
+**Live-Version:** https://mustix262.github.io/blocklos/
 
 ## Was die App kann
 
@@ -105,7 +105,7 @@ Erst ausführen, wenn die Domain gekauft ist.
    | AAAA | `@` | `2606:50c0:8001::153` |
    | AAAA | `@` | `2606:50c0:8002::153` |
    | AAAA | `@` | `2606:50c0:8003::153` |
-   | CNAME | `www` | `Mustix262.github.io` |
+   | CNAME | `www` | `mustix262.github.io` |
 
    Vorhandene andere A-/AAAA-Einträge für `@` (z. B. Parkseite des Anbieters) entfernen.
 3. **CNAME-Datei anlegen:** im Projektordner eine Datei `CNAME` (ohne Endung) mit genau einer Zeile
