@@ -1,0 +1,9 @@
+{
+  "name": "blocklos",
+  "private": true,
+  "description": "Blocklos – digitaler Punkteblock für Kartenspiele als Web-App (keine Abhängigkeiten)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
