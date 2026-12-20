@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Blocklos – Dein digitaler Punkteblock für Kartenspiele</title>
+  <meta name="description" content="Blocklos ist dein digitaler Punkteblock fürs Handy: Punkte bei Kartenspielen zählen, ohne Zettel und Stift. Mit Punkteblock für Wizard und Skyjo – kostenlos, offline nutzbar, ohne Anmeldung.">
+  <meta name="theme-color" content="#121418">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://Mustix262.github.io/blocklos/">
+
+  <!-- Open Graph (Vorschau beim Teilen) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:site_name" content="Blocklos">
+  <meta property="og:title" content="Blocklos – Dein digitaler Punkteblock">
+  <meta property="og:description" content="Dein digitaler Punkteblock – nie wieder Zettel suchen. Punkte bei Kartenspielen direkt auf dem Handy zählen.">
+  <meta property="og:url" content="https://Mustix262.github.io/blocklos/">
+  <meta property="og:image" content="https://Mustix262.github.io/blocklos/icons/icon-512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="Blocklos-Logo: ein Notizblock mit Plus-Zeichen">
+
+  <!-- App / PWA -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Blocklos">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app"><p class="hint center">Lädt …</p></main>
+
+  <footer class="site-footer">
+    <nav><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></nav>
+    <p>Wizard und Skyjo sind Marken ihrer jeweiligen Inhaber. Blocklos ist ein unabhängiger Punkteblock und steht in keiner Verbindung zu den Verlagen.</p>
+  </footer>
+
+  <dialog id="settings">
+    <form method="dialog">
+      <h2>Einstellungen</h2>
+      <div id="settings-body"></div>
+      <button class="btn primary wide" value="close">Fertig</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
