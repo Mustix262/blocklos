@@ -46,6 +46,14 @@ function readStorage(key) {
   try { return store.parseJSON(localStorage.getItem(key)); } catch (e) { return null; }
 }
 
+/** Rohdaten eines nicht ladbaren Spielstands sichern, bevor neu begonnen wird. */
+function backupState() {
+  try {
+    const raw = localStorage.getItem(store.STATE_KEY) ?? localStorage.getItem(store.LEGACY_STATE_KEY);
+    if (raw) localStorage.setItem(store.BACKUP_KEY, raw);
+  } catch (e) { /* Speicher nicht verfügbar */ }
+}
+
 function writeStorage(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
 }
@@ -83,22 +91,29 @@ function load() {
   let raw = readStorage(store.STATE_KEY);
   if (!raw) raw = readStorage(store.LEGACY_STATE_KEY);
   const s = store.migrateState(raw);
-  if (!s) return defaultState();
+  if (!s) {
+    if (raw) backupState();
+    return defaultState();
+  }
   if (s.phase === 'setup') return s;
   if (s.customConfig) {
-    if (validateConfig(s.customConfig).length || s.customConfig.id !== s.gameId) return defaultState(null);
+    if (validateConfig(s.customConfig).length || s.customConfig.id !== s.gameId) {
+      backupState();
+      return defaultState();
+    }
     return s;
   }
-  return getGame(s.gameId) ? s : defaultState();
+  if (getGame(s.gameId)) return s;
+  backupState();
+  return defaultState();
 }
 
 let state = load();
 let builder = null; // { editingId, draft } während das Formular „Eigenes Spiel“ offen ist
 
+// Der alte Schlüssel (Version 1) wird nicht gelöscht – er bleibt als Reserve liegen.
 function save() {
-  if (writeStorage(store.STATE_KEY, state)) {
-    try { localStorage.removeItem(store.LEGACY_STATE_KEY); } catch (e) { /* egal */ }
-  }
+  writeStorage(store.STATE_KEY, state);
 }
 
 function findCustom(id) {
@@ -810,6 +825,7 @@ try {
   render();
 } catch (e) {
   console.error(e);
+  backupState(); // nichts verwerfen: Stand sichern, dann neu beginnen
   state = defaultState();
   builder = null;
   render();

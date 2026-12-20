@@ -2,7 +2,7 @@
  * Service Worker: speichert alle Dateien für den Offline-Betrieb.
  * Bei Änderungen an der App VERSION erhöhen und neue Dateien in FILES eintragen.
  */
-const VERSION = 'blocklos-v3';
+const VERSION = 'blocklos-v4';
 const FILES = [
   './',
   './index.html',
@@ -24,7 +24,10 @@ const FILES = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' = am Browser-Cache vorbei direkt vom Server laden, damit nie alte und neue
+  // Dateien gemischt im Offline-Speicher landen.
+  const fresh = FILES.map((f) => new Request(f, { cache: 'reload' }));
+  event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(fresh)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -42,7 +45,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      const update = fetch(req)
+      const update = fetch(new Request(req.url, { cache: 'no-cache', credentials: 'same-origin' }))
         .then((res) => {
           if (res.ok) cache.put(req, res.clone());
           return res;

@@ -11,6 +11,7 @@ import { parseCustomGames } from '../games/custom.js';
 export const STATE_KEY = 'blocklos.state';
 export const LEGACY_STATE_KEY = 'blocklos-v1';
 export const CUSTOM_KEY = 'blocklos.customGames';
+export const BACKUP_KEY = 'blocklos.state.backup'; // Sicherung eines Spielstands, der nicht geladen werden konnte
 export const STATE_VERSION = 2;
 export const CUSTOM_VERSION = 1;
 

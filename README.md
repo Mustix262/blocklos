@@ -69,9 +69,14 @@ Alles bleibt im Browser (localStorage), jeweils mit Versionsnummer:
 |-----------|--------|
 | `blocklos.state` | aktueller Spielstand (Version 2) |
 | `blocklos.customGames` | eigene Spiele (Version 1) |
+| `blocklos.state.backup` | Sicherung eines Spielstands, der nicht geladen werden konnte |
 
-Spielstände der ersten Version (Schlüssel `blocklos-v1`) werden beim ersten Start automatisch übernommen.
-Ungültige oder kaputte Einträge werden übersprungen, die App startet dann einfach neu.
+Spielstände der ersten Version (Schlüssel `blocklos-v1`) werden beim ersten Start automatisch übernommen;
+der alte Eintrag bleibt als Reserve erhalten. Ungültige oder kaputte Einträge werden übersprungen. Kann ein
+Spielstand nicht geladen werden, sichert die App ihn unter `blocklos.state.backup`, bevor sie neu beginnt.
+
+**Updates:** Bei jeder Änderung an der App `VERSION` in `sw.js` erhöhen. Der Offline-Speicher lädt die Dateien
+dann frisch vom Server (am Browser-Cache vorbei), damit nie alte und neue Dateien gemischt werden.
 
 ## Auf dem Handy installieren
 
