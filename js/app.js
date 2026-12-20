@@ -40,6 +40,9 @@ function mount(el, template) {
 
 const num = (v) => (v < 0 ? '−' + Math.abs(v) : String(v));
 
+/** Eigenes SVG-Icon aus dem Symbol-Satz in index.html (nur feste Namen). */
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+
 /* ---------- Gespeicherte Daten ---------- */
 
 function readStorage(key) {
@@ -166,7 +169,7 @@ function topbar(title, sub, withSettings = true) {
         <h1>${title}</h1>
         ${sub ? `<p class="sub">${sub}</p>` : ''}
       </div>
-      ${withSettings ? '<button class="btn icon" data-action="settings" aria-label="Einstellungen">⚙</button>' : ''}
+      ${withSettings ? `<button class="btn icon" data-action="settings" aria-label="Einstellungen">${icon('settings')}</button>` : ''}
     </header>`;
 }
 
@@ -195,9 +198,9 @@ function renderSetup() {
       <span class="seat">${i + 1}</span>
       <input type="text" class="name-input" data-i="${i}"
              placeholder="Spieler ${i + 1}" maxlength="16" autocomplete="off" enterkeyhint="next">
-      <button class="btn icon" data-action="up" data-i="${i}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>▲</button>
-      <button class="btn icon" data-action="down" data-i="${i}" aria-label="Nach unten" ${i === count - 1 ? 'disabled' : ''}>▼</button>
-      <button class="btn icon danger" data-action="remove" data-i="${i}" aria-label="Entfernen" ${count <= 1 ? 'disabled' : ''}>✕</button>
+      <button class="btn icon" data-action="up" data-i="${i}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+      <button class="btn icon" data-action="down" data-i="${i}" aria-label="Nach unten" ${i === count - 1 ? 'disabled' : ''}>${icon('down')}</button>
+      <button class="btn icon danger" data-action="remove" data-i="${i}" aria-label="Entfernen" ${count <= 1 ? 'disabled' : ''}>${icon('x')}</button>
     </li>`).join('');
   const countOk = !core.checkPlayerCount(g, count);
   const total = countOk ? g.totalRounds(count) : null;
@@ -210,18 +213,18 @@ function renderSetup() {
       <div class="choices">${gameButtons}</div>
       ${selectedCustom ? `
         <div class="btn-row">
-          <button class="btn grow" data-action="custom-edit">✎ Bearbeiten</button>
-          <button class="btn grow danger" data-action="custom-delete">Löschen</button>
+          <button class="btn grow" data-action="custom-edit">${icon('pencil')}Bearbeiten</button>
+          <button class="btn grow danger" data-action="custom-delete">${icon('trash')}Löschen</button>
         </div>` : ''}
-      <button class="btn wide" data-action="custom-new">+ Eigenes Spiel erstellen</button>
+      <button class="btn wide" data-action="custom-new">${icon('plus')}Eigenes Spiel erstellen</button>
     </section>
     <section class="card">
       <h2>Spieler</h2>
       <p class="hint">In Sitzreihenfolge eintragen. Spieler 1 ist in Runde 1 ${t(g.rotationLabel)}, danach reihum.</p>
       <ol class="setup-list">${rows}</ol>
-      <button class="btn wide" data-action="add" ${count >= g.maxPlayers ? 'disabled' : ''}>+ Spieler hinzufügen</button>
+      <button class="btn wide" data-action="add" ${count >= g.maxPlayers ? 'disabled' : ''}>${icon('plus')}Spieler hinzufügen</button>
       <p class="hint center">${count} Spieler${total ? ` → <strong>${total} Runden</strong>` : ''}</p>
-      ${note ? `<p class="warning">⚠ ${t(note)}</p>` : ''}
+      ${note ? `<p class="warning">${icon('alert')}<span>${t(note)}</span></p>` : ''}
       <p class="error center" id="setup-error"></p>
       <button class="btn primary wide big" data-action="start" id="start-btn">${t(g.name)} starten</button>
     </section>
@@ -310,7 +313,7 @@ function renderEntry() {
           </div>
           ${steppers}
         </li>
-        ${pw.map((w) => `<li class="warning">⚠ ${t(w.text)}</li>`).join('')}`;
+        ${pw.map((w) => `<li class="warning">${icon('alert')}<span>${t(w.text)}</span></li>`).join('')}`;
     }).join('');
   }
 
@@ -323,7 +326,7 @@ function renderEntry() {
     </div>`).join('');
 
   const generalWarnings = warnings.filter((w) => w.player === undefined || w.player === null)
-    .map((w) => `<p class="warning">⚠ ${t(w.text)}</p>`).join('');
+    .map((w) => `<p class="warning">${icon('alert')}<span>${t(w.text)}</span></p>`).join('');
   const last = e.step === g.steps.length - 1;
   const ok = errors.length === 0;
   const status = [v.info, errors[0]].filter(Boolean).join(' – ');
@@ -337,7 +340,7 @@ function renderEntry() {
       ${generalWarnings}
       ${status ? `<p class="sumline ${ok ? 'ok' : 'bad'}">${t(status)}</p>` : ''}
       <div class="btn-row">
-        ${e.step > 0 ? '<button class="btn" data-action="step-back">← Zurück</button>' : ''}
+        ${e.step > 0 ? `<button class="btn" data-action="step-back">${icon('back')}Zurück</button>` : ''}
         <button class="btn primary big grow" data-action="step-next" ${ok ? '' : 'disabled'}>
           ${last ? 'Runde abschließen' : t(step.next || 'Weiter')}
         </button>
@@ -391,9 +394,9 @@ function renderActions() {
   const manual = state.phase === 'play' && g.manualEnd;
   return `
     <section class="card actions">
-      ${manual ? `<button class="btn wide" data-action="end-game" ${has ? '' : 'disabled'}>🏁 Spiel beenden</button>` : ''}
-      <button class="btn wide" data-action="edit-last" ${has ? '' : 'disabled'}>✎ Letzte Runde bearbeiten</button>
-      <button class="btn wide" data-action="undo-last" ${has ? '' : 'disabled'}>↶ Letzte Runde rückgängig</button>
+      ${manual ? `<button class="btn wide" data-action="end-game" ${has ? '' : 'disabled'}>${icon('flag')}Spiel beenden</button>` : ''}
+      <button class="btn wide" data-action="edit-last" ${has ? '' : 'disabled'}>${icon('pencil')}Letzte Runde bearbeiten</button>
+      <button class="btn wide" data-action="undo-last" ${has ? '' : 'disabled'}>${icon('undo')}Letzte Runde rückgängig</button>
       <button class="btn wide danger" data-action="new-game">Neues Spiel</button>
     </section>`;
 }
@@ -421,12 +424,11 @@ function renderEnd() {
   mount(app, `
     <div class="sticky">${topbar(`${t(g.name)} · Spielende`)}</div>
     <section class="card winner">
-      <div class="trophy">🏆</div>
       <p>${win.length > 1 ? 'Gewinner (Gleichstand)' : 'Gewinner'}</p>
       <h2>${win.map((i) => t(state.players[i])).join(' &amp; ')}</h2>
       <p class="big-points">${num(totals[win[0]])} Punkte</p>
     </section>
-    <section class="card">
+    <section class="card final">
       <h2>Endstand</h2>
       ${renderRanking()}
     </section>
@@ -510,9 +512,9 @@ function renderBuilder() {
         <div class="entry-row wide-row">
           <div class="who"><span class="pname">Button ${i + 1}</span></div>
           <div class="field">${builderStepper('quickValues', v, 10, i)}</div>
-          <button class="btn wide danger" data-action="b-quick-remove" data-i="${i}">✕ Button ${i + 1} entfernen</button>
+          <button class="btn wide danger" data-action="b-quick-remove" data-i="${i}">${icon('x')}Button ${i + 1} entfernen</button>
         </div>`).join('')}
-      <button class="btn wide" data-action="b-quick-add" ${d.quickValues.length >= QUICK_MAX ? 'disabled' : ''}>+ Schnell-Button</button>`
+      <button class="btn wide" data-action="b-quick-add" ${d.quickValues.length >= QUICK_MAX ? 'disabled' : ''}>${icon('plus')}Schnell-Button</button>`
     : `
       ${builderRow('Grundwert bei Treffer', 'base', 10)}
       ${builderRow('Punkte pro Stich bei Treffer', 'perTrick', 10)}
