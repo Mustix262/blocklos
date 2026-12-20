@@ -1,5 +1,12 @@
 # Neues Spiel hinzufügen
 
+Es gibt zwei Wege:
+
+1. **Ohne Code – Spiel-Baukasten in der App:** Für Spiele, bei denen pro Runde Punkte eingetragen oder
+   Ansage und Ergebnis verglichen werden, reicht „+ Eigenes Spiel erstellen“ auf dem Startbildschirm
+   (siehe README, Abschnitt „Spiel-Baukasten“). Das eigene Spiel wird nur im Browser gespeichert.
+2. **Als fest eingebautes Spielmodul** (für alle Nutzer, mit eigenen Regeln) – wie unten beschrieben.
+
 Jedes Spiel ist ein eigenes ES-Modul in `games/`. Der Kern (`js/`) wird dafür **nicht** geändert.
 
 ## Schritte
@@ -31,8 +38,9 @@ Logo oder in Dateinamen von Seiten (`*.html`). Den Namen im Footer-Hinweis (`ind
 | `totalRounds(numPlayers)` | Funktion | feste Rundenzahl oder `null` (offen) |
 | `summary(data, i, ctx)` | Funktion | kurzer Text für die Tabellenzelle von Spieler `i` |
 | `summaryHint` | string | Erklärung zu `summary` (steht über der Tabelle) |
-
-Optional: `playerNote(stepId, data, i, ctx)` → kleiner Hinweis unter dem Namen während der Eingabe.
+| `playerNote(stepId, data, i, ctx)` | Funktion | kleiner Hinweis unter dem Namen während der Eingabe (`''` = keiner) |
+| `setupNote(numPlayers)` | Funktion | Hinweis auf dem Startbildschirm, blockiert nicht (`''` = keiner) |
+| `manualEnd` | boolean | `true` = Button „Spiel beenden“ anzeigen |
 
 ### Eingabeschritte
 
@@ -44,8 +52,9 @@ steps: [
     hint: 'Kurze Erklärung',             // optional
     next: 'Weiter',                      // optional, Text des Weiter-Buttons
     fields: [
-      // Zahl pro Spieler, Eingabe mit +/−; min/max dürfen Funktionen(ctx) sein; bigStep = zusätzliche ±-Buttons
-      { key: 'punkte', type: 'number', label: 'Punkte', min: 0, max: 200, default: 0, bigStep: 10 },
+      // Zahl pro Spieler, Eingabe mit +/−; min/max dürfen Funktionen(ctx) sein; bigStep = zusätzliche ±-Buttons;
+      // quick = optionale Schnell-Buttons mit festen Werten
+      { key: 'punkte', type: 'number', label: 'Punkte', min: 0, max: 200, default: 0, bigStep: 10, quick: [10, -5] },
       // genau einen Spieler auswählen (Wert = Spieler-Index oder null)
       { key: 'gewinner', type: 'player', label: 'Wer hat gewonnen?' },
     ],
@@ -72,6 +81,7 @@ export default {
   rotationLabel: 'Geber',
   winner: 'highest',
   options: [],
+  manualEnd: false,
   totalRounds: () => null,
   steps: [
     {
@@ -85,8 +95,18 @@ export default {
   isGameOver: ({ totals }) => totals.some((t) => t >= 500),
   summary: (data, i) => String(data.punkte[i]),
   summaryHint: 'Punkte',
+  playerNote: () => '',
+  setupNote: () => '',
 };
 ```
+
+## Baukasten intern
+
+`games/custom.js` erzeugt mit `createCustomGame(config)` ein Modul mit genau dieser Schnittstelle. Die
+Konfiguration besteht nur aus Daten und wird mit `validateConfig(config)` geprüft – sie wird nie als Code
+ausgeführt. Nutzertexte (Spieler- und Spielnamen) setzt die Oberfläche nur per `textContent` ein (Hilfsfunktion
+`t()` in `js/app.js`). Neue Baukasten-Optionen: in `validateConfig`, `normalizeConfig`, `draftToConfig`/
+`configToDraft`, im Formular (`renderBuilder`) und in `test/custom.test.js` ergänzen.
 
 ## Prompt-Vorlage für Claude Code
 

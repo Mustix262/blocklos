@@ -3,8 +3,8 @@
 **Dein digitaler Punkteblock – nie wieder Zettel suchen.**
 
 Blocklos ersetzt den Papier-Punkteblock bei Kartenspielen – als Web-App fürs Handy am Spieltisch.
-Aktuell dabei: ein Punkteblock für Wizard und ein Punkteblock für Skyjo. Weitere Spiele lassen sich als
-eigenes Modul ergänzen.
+Aktuell dabei: ein Punkteblock für Wizard und ein Punkteblock für Skyjo. Mit dem **Spiel-Baukasten**
+legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen sich als eigenes Modul ergänzen.
 
 **Live-Version:** https://mustix262.github.io/blocklos/
 
@@ -20,12 +20,15 @@ eigenes Modul ergänzen.
 - Spielende-Ansicht mit Gewinner
 - Dark Mode, für Handy hochkant gemacht
 - Installierbar auf dem Homescreen (PWA) und funktioniert offline
+- Spiel-Baukasten: eigene Spielmodi anlegen, bearbeiten und löschen
 - Keine Anmeldung, keine Cookies, kein Tracking, keine Inhalte von fremden Servern
 - Impressum und Datenschutzerklärung
 
 ### Punkteblock für Wizard
 
-- 3–6 Spieler, Rundenzahl = 60 / Spielerzahl (3 → 20, 4 → 15, 5 → 12, 6 → 10); in Runde n hat jeder n Karten
+- 3–12 Spieler, Rundenzahl = abgerundet(60 / Spielerzahl) (3 → 20, 4 → 15, 5 → 12, 6 → 10, 7 → 8, 10 → 6, 12 → 5);
+  in Runde n hat jeder n Karten
+- Ab 7 Spielern erscheint der Hinweis „Mehr als 6 Spieler ist eine Hausregel“ (das Spiel startet trotzdem)
 - Pro Runde erst die Ansagen, dann die tatsächlichen Stiche
 - Ansage getroffen: 20 + 10 pro Stich; daneben: −10 pro Stich Abweichung
 - Die Runde lässt sich nur abschließen, wenn die Summe der Stiche der Rundenzahl entspricht
@@ -38,6 +41,37 @@ eigenes Modul ergänzen.
 - Auswahl, wer die Runde beendet hat: Hat diese Person nicht allein die niedrigste Rundensumme und ist ihre Summe positiv, wird sie verdoppelt
 - Spielende, sobald nach einer Runde jemand 100 oder mehr Punkte hat
 - Niedrigste Punktzahl gewinnt
+
+### Spiel-Baukasten (eigene Spiele)
+
+Auf dem Startbildschirm: **„+ Eigenes Spiel erstellen“**. Einstellbar sind:
+
+- **Name** (Pflichtfeld, höchstens 40 Zeichen) und **Spieleranzahl** (Minimum und Maximum, 1–20)
+- **Wertungsart**
+  - *Punkte eintragen*: Punkte pro Spieler und Runde; Schalter „Negative Punkte erlaubt“; bis zu 4 Schnell-Buttons mit festen Werten (z. B. +10, −5)
+  - *Ansage & Ergebnis* (wie Wizard): Grundwert bei Treffer, Punkte pro Stich bei Treffer und Abzug pro Stich Abweichung frei wählbar.
+    Bei „Karten ÷ Spieler“ hat jeder in Runde n genau n Karten und die Summe der Stiche muss n ergeben
+- **Rundenzahl**: feste Anzahl, Kartenanzahl ÷ Spieler (abgerundet) oder unbegrenzt
+- **Spielende**: nach der letzten Runde, sobald jemand eine Punktegrenze erreicht, oder manuell per Button „Spiel beenden“
+  (bei begrenzter Rundenzahl endet das Spiel spätestens nach der letzten Runde)
+- **Gewinner**: höchste oder niedrigste Punktzahl
+
+Fehler (z. B. Minimum größer als Maximum, leerer Name) werden direkt im Formular angezeigt; Speichern geht erst,
+wenn alles stimmt. Eigene Spiele erscheinen in der Spielauswahl mit dem Hinweis „Eigenes Spiel“ und lassen sich
+dort bearbeiten oder (nach Bestätigung) löschen. Ein laufendes Spiel behält eine Kopie seiner Einstellungen –
+spätere Änderungen an der Vorlage betreffen erst das nächste Spiel.
+
+## Gespeicherte Daten
+
+Alles bleibt im Browser (localStorage), jeweils mit Versionsnummer:
+
+| Schlüssel | Inhalt |
+|-----------|--------|
+| `blocklos.state` | aktueller Spielstand (Version 2) |
+| `blocklos.customGames` | eigene Spiele (Version 1) |
+
+Spielstände der ersten Version (Schlüssel `blocklos-v1`) werden beim ersten Start automatisch übernommen.
+Ungültige oder kaputte Einträge werden übersprungen, die App startet dann einfach neu.
 
 ## Auf dem Handy installieren
 
@@ -70,10 +104,12 @@ index.html, style.css      Oberfläche
 impressum.html             Impressum
 datenschutz.html           Datenschutzerklärung
 js/core.js                 Kern: Runden, Geber, Punkte, Rangliste, Schnittstellen-Prüfung
-js/app.js                  Kern: Bildschirme, Eingabe, Speichern
+js/app.js                  Kern: Bildschirme, Eingabe, Baukasten-Formular
+js/storage.js              Speichern mit Versionsnummer, Übernahme alter Spielstände
 games/index.js             Registry aller Spiele
 games/wizard.js            Spielmodul Wizard
 games/skyjo.js             Spielmodul Skyjo
+games/custom.js            Spiel-Baukasten: createCustomGame(config) und Prüfung der Konfiguration
 test/                      Tests (node --test)
 sw.js, manifest.webmanifest, icons/   Offline-Betrieb und Installation
 docs/NEUES-SPIEL.md        Anleitung: weiteres Spiel hinzufügen
