@@ -13,7 +13,7 @@ test('Wizard: Rundenzahlen für 3–6 Spieler', () => {
   assert.equal(roundCount(6), 10);
   assert.equal(wizard.totalRounds(5), 12);
   assert.throws(() => roundCount(2), RangeError);
-  assert.throws(() => roundCount(7), RangeError);
+  assert.throws(() => roundCount(13), RangeError);
 });
 
 test('Wizard: 0 angesagt / 0 gemacht = 20', () => {

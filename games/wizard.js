@@ -1,16 +1,21 @@
 /*
  * Spielmodul: Wizard (Amigo)
- * 3–6 Spieler, 60 / Spielerzahl Runden, in Runde n hat jeder n Karten.
+ * 3–6 Spieler (7–12 als Hausregel), abgerundet(60 / Spielerzahl) Runden,
+ * in Runde n hat jeder n Karten.
  */
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
-/** Rundenzahl = 60 / Spielerzahl (3→20, 4→15, 5→12, 6→10). */
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 12;
+export const MAX_OFFICIAL_PLAYERS = 6;
+
+/** Rundenzahl = abgerundet(60 / Spielerzahl) (3→20, 4→15, 6→10, 7→8, 10→6, 12→5). */
 export function roundCount(numPlayers) {
-  if (!Number.isInteger(numPlayers) || numPlayers < 3 || numPlayers > 6) {
-    throw new RangeError('Wizard: Spielerzahl muss zwischen 3 und 6 liegen');
+  if (!Number.isInteger(numPlayers) || numPlayers < MIN_PLAYERS || numPlayers > MAX_PLAYERS) {
+    throw new RangeError(`Wizard: Spielerzahl muss zwischen ${MIN_PLAYERS} und ${MAX_PLAYERS} liegen`);
   }
-  return 60 / numPlayers;
+  return Math.floor(60 / numPlayers);
 }
 
 /** Ansage getroffen = 20 + 10 pro Stich; daneben = −10 pro Stich Abweichung. */
@@ -35,10 +40,11 @@ const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 export default {
   id: 'wizard',
   name: 'Wizard',
-  minPlayers: 3,
-  maxPlayers: 6,
+  minPlayers: MIN_PLAYERS,
+  maxPlayers: MAX_PLAYERS,
   rotationLabel: 'Geber',
   winner: 'highest',
+  manualEnd: false,
 
   options: [
     {
@@ -103,7 +109,12 @@ export default {
   },
   summaryHint: 'Ansage | Stiche',
 
-  /** Optional: kleine Zusatzinfo unter dem Namen während der Eingabe. */
+  /** Hinweis auf dem Startbildschirm (blockiert nicht). */
+  setupNote(numPlayers) {
+    return numPlayers > MAX_OFFICIAL_PLAYERS ? 'Mehr als 6 Spieler ist eine Hausregel' : '';
+  },
+
+  /** Kleine Zusatzinfo unter dem Namen während der Eingabe. */
   playerNote(stepId, data, i) {
     if (stepId !== 'tricks') return '';
     const pts = roundScore(data.bids[i], data.tricks[i]);
