@@ -21,7 +21,7 @@ eigenes Modul ergänzen.
 - Dark Mode, für Handy hochkant gemacht
 - Installierbar auf dem Homescreen (PWA) und funktioniert offline
 - Keine Anmeldung, keine Cookies, kein Tracking, keine Inhalte von fremden Servern
-- Impressum und Datenschutzerklärung (Platzhalter `[NAME]`, `[ADRESSE]`, `[E-MAIL]`, `[DATUM]` noch ausfüllen)
+- Impressum und Datenschutzerklärung
 
 ### Punkteblock für Wizard
 
@@ -67,8 +67,8 @@ node --test
 
 ```
 index.html, style.css      Oberfläche
-impressum.html             Impressum (Platzhalter ausfüllen)
-datenschutz.html           Datenschutzerklärung (Platzhalter ausfüllen)
+impressum.html             Impressum
+datenschutz.html           Datenschutzerklärung
 js/core.js                 Kern: Runden, Geber, Punkte, Rangliste, Schnittstellen-Prüfung
 js/app.js                  Kern: Bildschirme, Eingabe, Speichern
 games/index.js             Registry aller Spiele
