@@ -3,7 +3,7 @@
 Es gibt zwei Wege:
 
 1. **Ohne Code – Spiel-Baukasten in der App:** Für Spiele, bei denen pro Runde Punkte eingetragen oder
-   Ansage und Ergebnis verglichen werden, reicht „+ Eigenes Spiel erstellen“ auf dem Startbildschirm
+   Ansage und Ergebnis verglichen werden, reicht die Karte „Eigenes Spiel“ auf dem Startbildschirm
    (siehe README, Abschnitt „Spiel-Baukasten“). Das eigene Spiel wird nur im Browser gespeichert.
 2. **Als fest eingebautes Spielmodul** (für alle Nutzer, mit eigenen Regeln) – wie unten beschrieben.
 
@@ -20,6 +20,8 @@ Jedes Spiel ist ein eigenes ES-Modul in `games/`. Der Kern (`js/`) wird dafür *
 
 **Marken beachten:** Spielnamen nur beschreibend verwenden (z. B. „Punkteblock für …“), nie im App-Namen,
 Logo oder in Dateinamen von Seiten (`*.html`). Den Namen im Footer-Hinweis (`index.html`) und im Impressum ergänzen.
+Beim Aussehen nur die Stimmung des Spiels aufgreifen: keine Logos, Schachtelmotive, Kartenbilder, Auslagen oder Farbcodes
+des Originals. Hinweise in eigenen Worten schreiben, nicht aus der Anleitung.
 
 ## Schnittstelle (Pflicht)
 
@@ -36,11 +38,22 @@ Logo oder in Dateinamen von Seiten (`*.html`). Den Namen im Footer-Hinweis (`ind
 | `scoreRound(data, ctx)` | Funktion | Punkte der Runde → Array, ein Wert je Spieler |
 | `isGameOver({ roundsPlayed, numPlayers, totals, options })` | Funktion | `true`, wenn das Spiel nach dieser Runde vorbei ist |
 | `totalRounds(numPlayers)` | Funktion | feste Rundenzahl oder `null` (offen) |
-| `summary(data, i, ctx)` | Funktion | kurzer Text für die Tabellenzelle von Spieler `i` |
-| `summaryHint` | string | Erklärung zu `summary` (steht über der Tabelle) |
+| `summary(data, i, ctx)` | Funktion | kurzer Zusatz in der Tabellenzelle von Spieler `i`, z. B. `2 \| 1` (`''` = keiner; Rundenpunkte und Gesamtstand zeigt der Kern) |
+| `summaryHint` | string | Erklärung zu `summary` unter der Tabelle (`''` = keine) |
 | `playerNote(stepId, data, i, ctx)` | Funktion | kleiner Hinweis unter dem Namen während der Eingabe (`''` = keiner) |
 | `setupNote(numPlayers)` | Funktion | Hinweis auf dem Startbildschirm, blockiert nicht (`''` = keiner) |
 | `manualEnd` | boolean | `true` = Button „Spiel beenden“ anzeigen |
+
+### Aussehen (freiwillig)
+
+| Feld | Typ | Bedeutung |
+|------|-----|-----------|
+| `theme` | string | Farbwelt: `'magie'` (Brombeere und Gold), `'himmel'` (Türkis) oder `'filz'` (grüner Filztisch, Standard) |
+| `tone(stepId, data, i, ctx)` | Funktion | Kartenfarbe für den Wert von Spieler `i`: `'hit'` / `'miss'` (getroffen / daneben), `'minus'`, `'low'`, `'mid'`, `'high'` (Ampel: dunkelgrün, grün, gelb, rot) oder `''` (weiß). In der Tabelle wird die Funktion mit der `id` des letzten Schritts aufgerufen |
+
+**Neue Farbwelt:** in `style.css` einen Block `[data-theme="<name>"]` für hell **und** dunkel anlegen (Vorlage: die
+vorhandenen) und in `index.html` ein Kartenbild `<symbol id="art-<name>">` ergänzen. Name nur aus Kleinbuchstaben.
+Bilder selbst zeichnen. `test/aussehen.test.js` prüft, ob beides da ist.
 
 ### Eingabeschritte
 
@@ -48,7 +61,7 @@ Logo oder in Dateinamen von Seiten (`*.html`). Den Namen im Footer-Hinweis (`ind
 steps: [
   {
     id: 'punkte',
-    title: (c) => `Runde ${c.round}`,   // Text oder Funktion(ctx)
+    title: 'Punkte',                     // Text oder Funktion(ctx); die Rundennummer steht schon oben
     hint: 'Kurze Erklärung',             // optional
     next: 'Weiter',                      // optional, Text des Weiter-Buttons
     fields: [
@@ -76,6 +89,7 @@ des Gebers (rotiert jede Runde), `order` die Eingabe-Reihenfolge (links vom Gebe
 export default {
   id: 'meinspiel',
   name: 'Mein Spiel',
+  theme: 'filz',
   minPlayers: 2,
   maxPlayers: 6,
   rotationLabel: 'Geber',
@@ -86,15 +100,15 @@ export default {
   steps: [
     {
       id: 'punkte',
-      title: (c) => `Runde ${c.round}`,
+      title: 'Punkte',
       fields: [{ key: 'punkte', type: 'number', label: 'Punkte', min: 0, max: 100, bigStep: 10 }],
     },
   ],
   validate: () => ({ errors: [], warnings: [], info: '' }),
   scoreRound: (data) => data.punkte.slice(),
   isGameOver: ({ totals }) => totals.some((t) => t >= 500),
-  summary: (data, i) => String(data.punkte[i]),
-  summaryHint: 'Punkte',
+  summary: () => '', // die Rundenpunkte stehen ohnehin in der Zelle
+  summaryHint: '',
   playerNote: () => '',
   setupNote: () => '',
 };

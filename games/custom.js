@@ -133,7 +133,7 @@ export function parseCustomGames(list) {
 
 /* ---------- Formular-Entwurf <-> Konfiguration ---------- */
 
-/** Startwerte für das Formular „Eigenes Spiel erstellen“. */
+/** Startwerte für das Formular „Eigenes Spiel“. */
 export function defaultDraft() {
   return {
     name: '',
@@ -221,7 +221,7 @@ export function createCustomGame(config) {
   const steps = scoring.type === 'points'
     ? [{
       id: 'points',
-      title: (c) => `Runde ${c.round}`,
+      title: 'Punkte',
       hint: scoring.allowNegative ? 'Punkte jedes Spielers eintragen (auch negativ).' : 'Punkte jedes Spielers eintragen.',
       fields: [{
         key: 'points', type: 'number', label: 'Punkte', min: pointsMin, max: POINTS_LIMIT,
@@ -231,14 +231,14 @@ export function createCustomGame(config) {
     : [
       {
         id: 'bids',
-        title: (c) => `Ansagen · Runde ${c.round}`,
+        title: 'Ansagen',
         hint: (c) => (cardsPerRound ? `Jeder hat ${plural(c.round, 'Karte', 'Karten')}. Wie viele Stiche sagst du an?` : 'Wie viele Stiche sagst du an?'),
-        next: 'Ansagen fertig → Ergebnis',
+        next: 'Weiter zum Ergebnis',
         fields: [{ key: 'bids', type: 'number', label: 'Ansage', min: 0, max: bidMax }],
       },
       {
         id: 'tricks',
-        title: (c) => `Ergebnis · Runde ${c.round}`,
+        title: 'Ergebnis',
         hint: 'Wie viele Stiche hat jeder tatsächlich gemacht?',
         fields: [{ key: 'tricks', type: 'number', label: 'Stiche', min: 0, max: bidMax }],
       },
@@ -269,6 +269,7 @@ export function createCustomGame(config) {
   return {
     id: cfg.id,
     name: cfg.name,
+    theme: 'filz',
     minPlayers: cfg.minPlayers,
     maxPlayers: cfg.maxPlayers,
     rotationLabel: 'Geber',
@@ -292,10 +293,16 @@ export function createCustomGame(config) {
     },
 
     summary(data, i) {
-      if (scoring.type === 'points') return String(data.points[i]);
+      if (scoring.type === 'points') return ''; // steht schon als Rundenpunkte in der Zelle
       return `${data.bids[i]} | ${data.tricks[i]}`;
     },
-    summaryHint: scoring.type === 'points' ? 'eingetragene Punkte' : 'Ansage | Stiche',
+    summaryHint: scoring.type === 'points' ? '' : 'Links: Ansage | Stiche',
+
+    /** Kartenfarbe: nur bei „Ansage & Ergebnis“ – getroffen oder daneben. */
+    tone(stepId, data, i) {
+      if (stepId !== 'tricks') return '';
+      return data.bids[i] === data.tricks[i] ? 'hit' : 'miss';
+    },
 
     playerNote(stepId, data, i) {
       if (stepId !== 'tricks') return '';

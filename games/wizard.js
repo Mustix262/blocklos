@@ -40,6 +40,7 @@ const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 export default {
   id: 'wizard',
   name: 'Wizard',
+  theme: 'magie',
   minPlayers: MIN_PLAYERS,
   maxPlayers: MAX_PLAYERS,
   rotationLabel: 'Geber',
@@ -60,14 +61,14 @@ export default {
   steps: [
     {
       id: 'bids',
-      title: (c) => `Ansagen · Runde ${c.round}`,
+      title: 'Ansagen',
       hint: (c) => `Jeder hat ${plural(c.round, 'Karte', 'Karten')}. Wie viele Stiche sagst du an?`,
-      next: 'Ansagen fertig → Stiche',
+      next: 'Weiter zu den Stichen',
       fields: [{ key: 'bids', type: 'number', label: 'Ansage', min: 0, max: (c) => c.round }],
     },
     {
       id: 'tricks',
-      title: (c) => `Stiche · Runde ${c.round}`,
+      title: 'Stiche',
       hint: 'Wie viele Stiche hat jeder tatsächlich gemacht?',
       fields: [{ key: 'tricks', type: 'number', label: 'Stiche', min: 0, max: (c) => c.round }],
     },
@@ -107,7 +108,13 @@ export default {
   summary(data, i) {
     return `${data.bids[i]} | ${data.tricks[i]}`;
   },
-  summaryHint: 'Ansage | Stiche',
+  summaryHint: 'Links: Ansage | Stiche',
+
+  /** Kartenfarbe: Ansage getroffen oder daneben (erst sinnvoll, wenn die Stiche feststehen). */
+  tone(stepId, data, i) {
+    if (stepId !== 'tricks') return '';
+    return data.bids[i] === data.tricks[i] ? 'hit' : 'miss';
+  },
 
   /** Hinweis auf dem Startbildschirm (blockiert nicht). */
   setupNote(numPlayers) {

@@ -24,11 +24,20 @@ export const GAME_INTERFACE = {
   manualEnd: 'boolean', // true = Button „Spiel beenden“ anzeigen
 };
 
+/** Freiwillige Angaben fürs Aussehen; fehlen sie, gilt der grüne Filztisch ohne Kartenfarben. */
+export const GAME_LOOK = {
+  theme: 'string', // Farbwelt aus style.css: 'magie', 'himmel' oder 'filz'
+  tone: 'function', // Kartenfarbe eines Werts, z. B. 'hit' oder 'low' ('' = neutral)
+};
+
 /** Liefert eine Liste von Fehlern; leer = Modul erfüllt die Schnittstelle. */
 export function checkGameModule(game) {
   const problems = [];
   for (const [key, type] of Object.entries(GAME_INTERFACE)) {
     if (typeof game[key] !== type) problems.push(`${key} fehlt oder ist kein ${type}`);
+  }
+  for (const [key, type] of Object.entries(GAME_LOOK)) {
+    if (game[key] !== undefined && typeof game[key] !== type) problems.push(`${key} ist kein ${type}`);
   }
   if (problems.length) return problems;
   if (!['highest', 'lowest'].includes(game.winner)) problems.push('winner muss "highest" oder "lowest" sein');
@@ -75,10 +84,14 @@ export function inputOrder(round, numPlayers) {
   return Array.from({ length: numPlayers }, (_, k) => (d + 1 + k) % numPlayers);
 }
 
+/** Erlaubte Spielerzahl als Text, z. B. „3–12“ oder „4“. */
+export const playerRange = (game) => (game.minPlayers === game.maxPlayers
+  ? `${game.minPlayers}` : `${game.minPlayers}–${game.maxPlayers}`);
+
 /** Prüft die Spielerzahl gegen min/max des Spiels. Leerer Text = in Ordnung. */
 export function checkPlayerCount(game, count) {
   if (count < game.minPlayers || count > game.maxPlayers) {
-    return `${game.name} braucht ${game.minPlayers}–${game.maxPlayers} Spieler.`;
+    return `${game.name} braucht ${playerRange(game)} Spieler.`;
   }
   return '';
 }

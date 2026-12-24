@@ -12,13 +12,16 @@ legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen s
 
 - Spiel auswählen, Spieler eintragen und Reihenfolge festlegen (Spielerzahl wird pro Spiel geprüft)
 - Geber rotiert jede Runde und wird angezeigt
-- Eingabe mit großen +/−-Buttons, keine Tastatur nötig (außer für die Namen)
+- Jedes Spiel hat seine eigene Farbwelt: Wizard Brombeere und Gold, Skyjo Türkis, eigene Spiele grüner Filztisch
+- Eingabe mit großen +/−-Buttons, keine Tastatur nötig (außer für die Namen); der Knopf für den nächsten Schritt bleibt unten sichtbar
+- Zahlen als Spielkarten, deren Farbe etwas bedeutet: bei Wizard Ansage getroffen (grün), bei Skyjo wie eine Ampel die
+  Höhe der Rundenpunkte (dunkelgrün unter 0, weiß bei 0, grün bis 14, gelb bis 29, rot ab 30)
 - Tabelle wie auf dem Block: Runden als Zeilen, je Spieler Eingabe, Rundenpunkte und Gesamtstand
-- Rangliste und Gesamtpunkte immer oben sichtbar
+- Rangliste und Gesamtpunkte immer oben sichtbar; wer überholt, gleitet sichtbar an den neuen Platz
 - Letzte Runde bearbeiten oder rückgängig machen
 - Spielstand wird automatisch im Browser gespeichert (übersteht Neuladen); „Neues Spiel“ nur nach Bestätigung
-- Spielende-Ansicht mit Gewinner
-- Dark Mode, für Handy hochkant gemacht
+- Spielende-Ansicht mit den ersten drei als Kartenhand
+- Dark Mode, für Handy hochkant gemacht; auf Tablet und Computer stehen Eingabe und Block nebeneinander
 - Installierbar auf dem Homescreen (PWA) und funktioniert offline
 - Spiel-Baukasten: eigene Spielmodi anlegen, bearbeiten und löschen
 - Keine Anmeldung, keine Cookies, kein Tracking, keine Inhalte von fremden Servern
@@ -32,7 +35,7 @@ legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen s
 - Pro Runde erst die Ansagen, dann die tatsächlichen Stiche
 - Ansage getroffen: 20 + 10 pro Stich; daneben: −10 pro Stich Abweichung
 - Die Runde lässt sich nur abschließen, wenn die Summe der Stiche der Rundenzahl entspricht
-- Optional (⚙ Einstellungen, standardmäßig aus): Summe der Ansagen darf nicht der Rundenzahl entsprechen – der letzte Ansager bekommt eine Warnung
+- Optional (Einstellungen oben rechts, standardmäßig aus): Summe der Ansagen darf nicht der Rundenzahl entsprechen – der letzte Ansager bekommt eine Warnung
 - Höchste Punktzahl gewinnt
 
 ### Punkteblock für Skyjo
@@ -44,7 +47,7 @@ legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen s
 
 ### Spiel-Baukasten (eigene Spiele)
 
-Auf dem Startbildschirm: **„+ Eigenes Spiel erstellen“**. Einstellbar sind:
+Auf dem Startbildschirm: die gestrichelte Karte **„Eigenes Spiel“**. Einstellbar sind:
 
 - **Name** (Pflichtfeld, höchstens 40 Zeichen) und **Spieleranzahl** (Minimum und Maximum, 1–20)
 - **Wertungsart**
@@ -75,8 +78,9 @@ Spielstände der ersten Version (Schlüssel `blocklos-v1`) werden beim ersten St
 der alte Eintrag bleibt als Reserve erhalten. Ungültige oder kaputte Einträge werden übersprungen. Kann ein
 Spielstand nicht geladen werden, sichert die App ihn unter `blocklos.state.backup`, bevor sie neu beginnt.
 
-**Updates:** Bei jeder Änderung an der App `VERSION` in `sw.js` erhöhen. Der Offline-Speicher lädt die Dateien
-dann frisch vom Server (am Browser-Cache vorbei), damit nie alte und neue Dateien gemischt werden.
+**Updates:** Bei **jeder** Änderung an der App `VERSION` in `sw.js` erhöhen, sonst kommt sie auf den Handys nicht an.
+Eine neue Version wird immer als Ganzes geladen (am Browser-Cache vorbei), damit nie alte und neue Dateien gemischt
+werden. Auf dem Startbildschirm erscheint sie sofort, ein laufendes Spiel wird nicht gestört.
 
 ## Auf dem Handy installieren
 
@@ -105,7 +109,8 @@ node --test
 ## Aufbau
 
 ```
-index.html, style.css      Oberfläche
+index.html, style.css      Oberfläche (alle Farben und Maße als Variablen oben in style.css)
+fonts/                     Schrift Gabarito (SIL Open Font License, siehe fonts/OFL.txt)
 impressum.html             Impressum
 datenschutz.html           Datenschutzerklärung
 js/core.js                 Kern: Runden, Geber, Punkte, Rangliste, Schnittstellen-Prüfung
@@ -163,7 +168,12 @@ Erst ausführen, wenn die Domain gekauft ist.
 Hinweis: Gespeicherte Spielstände hängen an der Adresse. Nach dem Umzug auf blocklos.de startet die App
 dort ohne die alten Spielstände von der github.io-Adresse.
 
-## Marken
+## Marken und Urheberrecht
 
 Wizard und Skyjo sind Marken ihrer jeweiligen Inhaber. Blocklos ist ein unabhängiger Punkteblock und steht
 in keiner Verbindung zu den Verlagen. Die Spielnamen werden nur beschreibend verwendet.
+
+- Keine Logos, Kartenbilder, Schachtelmotive, Farbcodes oder Anleitungstexte der Verlage. Kartenbilder, Symbole und
+  App-Icon sind für Blocklos gezeichnet, alle Texte selbst geschrieben.
+- Schrift: Gabarito, © 2023 The Gabarito Project Authors, SIL Open Font License 1.1 (`fonts/OFL.txt`). Die Lizenz erlaubt
+  auch den Einsatz auf Seiten mit Werbung. `fonts/gabarito.woff2` ist eine verkleinerte Fassung (nur benötigte Zeichen).

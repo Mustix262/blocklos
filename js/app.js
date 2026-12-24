@@ -39,9 +39,39 @@ function mount(el, template) {
 }
 
 const num = (v) => (v < 0 ? '−' + Math.abs(v) : String(v));
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Eigenes SVG-Icon aus dem Symbol-Satz in index.html (nur feste Namen). */
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+
+/* ---------- Farben des Spiels ---------- */
+
+const TONES = ['hit', 'miss', 'minus', 'low', 'mid', 'high'];
+
+/** Farbwelt eines Spiels (Name aus style.css). Ohne Angabe: grüner Filztisch. */
+const themeOf = (g) => (/^[a-z]+$/.test(g.theme || '') ? g.theme : 'filz');
+
+/** Ganze Seite und Browserleiste in der Tischfarbe des Spiels. */
+function applyTheme(name) {
+  const root = document.documentElement;
+  if (name) root.dataset.theme = name;
+  const color = getComputedStyle(root).getPropertyValue('--deep').trim();
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = color;
+}
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
+darkMode.onchange = () => applyTheme();
+
+/** Kartenfarbe eines Werts laut Spielmodul als CSS-Klasse ('' = neutral). */
+function toneClass(g, stepId, data, i, c) {
+  const tone = g.tone ? g.tone(stepId, data, i, c) : '';
+  return TONES.includes(tone) ? `tone-${tone}` : '';
+}
+
+/** Eine Zahl als Spielkarte. */
+function numberCard(value, tone = '') {
+  const text = num(value);
+  return `<span class="num ${tone}" data-len="${text.length}">${text}</span>`;
+}
 
 /* ---------- Gespeicherte Daten ---------- */
 
@@ -114,9 +144,11 @@ function load() {
 let state = load();
 let builder = null; // { editingId, draft } während das Formular „Eigenes Spiel“ offen ist
 
+let saveFailed = false; // true = Browser speichert nicht (voll oder gesperrt) → Hinweis im Spiel
+
 // Der alte Schlüssel (Version 1) wird nicht gelöscht – er bleibt als Reserve liegen.
 function save() {
-  writeStorage(store.STATE_KEY, state);
+  saveFailed = !writeStorage(store.STATE_KEY, state);
 }
 
 function findCustom(id) {
@@ -152,26 +184,87 @@ function adSlot(name) {
   return `<aside class="ad-slot" data-ad-slot="${name}" aria-label="Werbefläche (Platzhalter)"></aside>`;
 }
 
+/*
+ * Jede Eingabe baut die Ansicht neu auf. Damit das niemand merkt, werden Tastatur-Fokus, seitlich
+ * verschobene Bereiche und die Plätze der Rangliste vorher gemerkt und danach wiederhergestellt.
+ */
+const CONTROLS = 'button, [type="checkbox"]';
+const controlKey = (el) => [el.id, ...['action', 'key', 'i', 'delta', 'id', 'value'].map((k) => el.dataset[k])].join('|');
+
+function remember() {
+  const active = document.activeElement;
+  return {
+    control: active && app.contains(active) && active.matches(CONTROLS) ? controlKey(active) : null,
+    scroll: new Map([...app.querySelectorAll('[data-scroll]')].map((el) => [el.dataset.scroll, el.scrollLeft])),
+    places: new Map([...app.querySelectorAll('.ranking li')].map((el) => [el.dataset.p, el.getBoundingClientRect()])),
+  };
+}
+
+function restore(before) {
+  for (const el of app.querySelectorAll('[data-scroll]')) el.scrollLeft = before.scroll.get(el.dataset.scroll) ?? 0;
+  if (before.control !== null) {
+    const twin = [...app.querySelectorAll(CONTROLS)].find((el) => controlKey(el) === before.control);
+    if (twin) twin.focus({ preventScroll: true });
+  }
+  // Hat jemand überholt, gleiten die Kärtchen sichtbar an ihren neuen Platz.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const el of app.querySelectorAll('.ranking li')) {
+    const from = before.places.get(el.dataset.p);
+    if (!from) continue;
+    const to = el.getBoundingClientRect();
+    const x = from.left - to.left;
+    const y = from.top - to.top;
+    if (x || y) {
+      if (y > 0 || (y === 0 && x > 0)) el.style.zIndex = 1; // wer aufsteigt, liegt oben
+      el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }],
+        { duration: 450, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    }
+  }
+}
+
 function render() {
   save();
   pendingTexts = [];
-  if (builder) renderBuilder();
-  else if (state.phase === 'setup') renderSetup();
-  else if (state.phase === 'end') renderEnd();
+  const before = remember();
+  const view = builder ? 'builder' : state.phase;
+  applyTheme(builder ? themeOf({}) : themeOf(game()));
+  app.dataset.view = view;
+  if (view === 'builder') renderBuilder();
+  else if (view === 'setup') renderSetup();
+  else if (view === 'end') renderEnd();
   else renderPlay();
+  restore(before);
+  if (view === 'setup') showChosenGame();
 }
 
-/** title und sub sind fertige Vorlagen-Teile (Nutzertexte darin bereits über t()). */
+/** Die gewählte Spielkarte seitlich ganz ins Bild schieben (die Seite selbst bleibt stehen). */
+function showChosenGame() {
+  const strip = app.querySelector('.game-cards');
+  const card = strip.querySelector('[aria-pressed="true"]');
+  if (!card) return;
+  const edge = 16;
+  const box = strip.getBoundingClientRect();
+  const { left, right } = card.getBoundingClientRect();
+  if (left < box.left + edge) strip.scrollLeft -= box.left + edge - left;
+  else if (right > box.right - edge) strip.scrollLeft += right - box.right + edge;
+}
+
+/**
+ * Titelzeile. title und sub sind fertige Vorlagen-Teile (Nutzertexte darin bereits über t()).
+ * Der Einstellungen-Knopf erscheint nur, wenn das Spiel überhaupt Regel-Schalter hat.
+ */
 function topbar(title, sub, withSettings = true) {
   return `
-    <header class="topbar">
+    <div class="topbar">
       <div>
         <h1>${title}</h1>
         ${sub ? `<p class="sub">${sub}</p>` : ''}
       </div>
-      ${withSettings ? `<button class="btn icon" data-action="settings" aria-label="Einstellungen">${icon('settings')}</button>` : ''}
-    </header>`;
+      ${withSettings && game().options.length ? `<button class="btn round" data-action="settings" aria-label="Einstellungen">${icon('settings')}</button>` : ''}
+    </div>`;
 }
+
+const warning = (text) => `<p class="warning">${icon('alert')}<span>${text}</span></p>`;
 
 function setupProblem() {
   const names = state.players.map((p) => p.trim());
@@ -186,48 +279,51 @@ function setupProblem() {
 function renderSetup() {
   const g = game();
   const count = state.players.length;
-  const choice = (x, label) => `
-    <button class="btn choice ${x.id === g.id ? 'selected' : ''}" data-action="pick-game" data-id="${x.id}">
-      <small>${label}</small><strong>${t(x.name)}</strong><small>${x.minPlayers}–${x.maxPlayers} Spieler</small>
+  const gameCard = (x, label) => `
+    <button class="game-card" data-theme="${themeOf(x)}" data-action="pick-game" data-id="${x.id}" aria-pressed="${x.id === g.id}">
+      <svg class="art" aria-hidden="true"><use href="#art-${themeOf(x)}"></use></svg>
+      <small>${label}</small>
+      <strong>${t(x.name)}</strong>
+      <small>${core.playerRange(x)} Spieler</small>
+      <span class="chosen">${icon('check')}</span>
     </button>`;
-  const gameButtons = games.map((x) => choice(x, 'Punkteblock für')).join('')
-    + customGames.map((c) => choice(gameFromConfig(c), 'Eigenes Spiel')).join('');
-  const selectedCustom = findCustom(g.id);
   const rows = state.players.map((_, i) => `
-    <li class="setup-row">
+    <li class="player-row">
       <span class="seat">${i + 1}</span>
-      <input type="text" class="name-input" data-i="${i}"
+      <input type="text" class="name-input" data-i="${i}" aria-label="Name von Spieler ${i + 1}"
              placeholder="Spieler ${i + 1}" maxlength="16" autocomplete="off" enterkeyhint="next">
-      <button class="btn icon" data-action="up" data-i="${i}" aria-label="Nach oben" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
-      <button class="btn icon" data-action="down" data-i="${i}" aria-label="Nach unten" ${i === count - 1 ? 'disabled' : ''}>${icon('down')}</button>
-      <button class="btn icon danger" data-action="remove" data-i="${i}" aria-label="Entfernen" ${count <= 1 ? 'disabled' : ''}>${icon('x')}</button>
+      <button data-action="up" data-i="${i}" aria-label="Spieler ${i + 1} nach oben" ${i === 0 ? 'disabled' : ''}>${icon('up')}</button>
+      <button data-action="down" data-i="${i}" aria-label="Spieler ${i + 1} nach unten" ${i === count - 1 ? 'disabled' : ''}>${icon('down')}</button>
+      <button data-action="remove" data-i="${i}" aria-label="Spieler ${i + 1} entfernen" ${count <= 1 ? 'disabled' : ''}>${icon('x')}</button>
     </li>`).join('');
-  const countOk = !core.checkPlayerCount(g, count);
-  const total = countOk ? g.totalRounds(count) : null;
-  const note = countOk ? g.setupNote(count) : '';
+  const note = core.checkPlayerCount(g, count) ? '' : g.setupNote(count);
 
   mount(app, `
-    ${topbar('Blocklos', 'Dein digitaler Punkteblock – nie wieder Zettel suchen')}
-    <section class="card">
-      <h2>Spiel wählen</h2>
-      <div class="choices">${gameButtons}</div>
-      ${selectedCustom ? `
+    <header class="head start">${topbar('Blocklos', 'Dein digitaler Punkteblock – nie wieder Zettel suchen')}</header>
+    <section>
+      <h2>Was spielt ihr?</h2>
+      <div class="game-cards" data-scroll="games">
+        ${games.map((x) => gameCard(x, 'Punkteblock für')).join('')}
+        ${customGames.map((c) => gameCard(gameFromConfig(c), 'Eigenes Spiel')).join('')}
+        <button class="game-card new" data-action="custom-new">${icon('plus')}<strong>Eigenes Spiel</strong><small>selbst zusammenstellen</small></button>
+      </div>
+      ${findCustom(g.id) ? `
         <div class="btn-row">
           <button class="btn grow" data-action="custom-edit">${icon('pencil')}Bearbeiten</button>
-          <button class="btn grow danger" data-action="custom-delete">${icon('trash')}Löschen</button>
+          <button class="btn grow" data-action="custom-delete">${icon('trash')}Löschen</button>
         </div>` : ''}
-      <button class="btn wide" data-action="custom-new">${icon('plus')}Eigenes Spiel erstellen</button>
     </section>
-    <section class="card">
-      <h2>Spieler</h2>
+    <section>
+      <h2>Wer spielt mit?</h2>
       <p class="hint">In Sitzreihenfolge eintragen. Spieler 1 ist in Runde 1 ${t(g.rotationLabel)}, danach reihum.</p>
-      <ol class="setup-list">${rows}</ol>
+      <ol class="player-list">${rows}</ol>
       <button class="btn wide" data-action="add" ${count >= g.maxPlayers ? 'disabled' : ''}>${icon('plus')}Spieler hinzufügen</button>
-      <p class="hint center">${count} Spieler${total ? ` → <strong>${total} Runden</strong>` : ''}</p>
-      ${note ? `<p class="warning">${icon('alert')}<span>${t(note)}</span></p>` : ''}
-      <p class="error center" id="setup-error"></p>
-      <button class="btn primary wide big" data-action="start" id="start-btn">${t(g.name)} starten</button>
+      ${note ? warning(t(note)) : ''}
     </section>
+    <div class="dock">
+      <p class="status" id="setup-status"></p>
+      <button class="btn primary wide" data-action="start" id="start-btn">Punkteblock starten</button>
+    </div>
     ${adSlot('start')}`);
   for (const input of app.querySelectorAll('.name-input[data-i]')) {
     input.value = state.players[Number(input.dataset.i)];
@@ -235,52 +331,55 @@ function renderSetup() {
   updateSetupState();
 }
 
+/** Zeile über dem Startknopf: was noch fehlt, sonst Spieler- und Rundenzahl. */
 function updateSetupState() {
   const problem = setupProblem();
-  const err = document.getElementById('setup-error');
+  const status = document.getElementById('setup-status');
   const btn = document.getElementById('start-btn');
-  if (err) err.textContent = problem;
+  if (status) {
+    const count = state.players.length;
+    const total = problem ? null : game().totalRounds(count);
+    status.textContent = problem || plural(count, 'Spieler', 'Spieler') + (total ? `, ${plural(total, 'Runde', 'Runden')}` : '');
+  }
   if (btn) btn.disabled = !!problem;
 }
 
+/** Punktestand oben im Spiel. Wer führt, bekommt die helle Karte. */
 function renderRanking() {
   const g = game();
-  const totals = core.currentTotals(g, state.players, state.rounds, opts());
-  const list = core.ranking(totals, state.players, g.winner);
-  return `<ol class="ranking">${list.map((e) => `
-    <li class="${e.place === 1 ? 'lead' : ''}">
-      <span class="place">${e.place}.</span>
-      <span class="rname">${t(e.name)}</span>
-      <span class="rtotal">${num(e.total)}</span>
+  const n = state.players.length;
+  const started = state.rounds.length > 0; // vor der ersten Runde gibt es noch keine Plätze
+  const list = core.ranking(core.currentTotals(g, state.players, state.rounds, opts()), state.players, g.winner);
+  const cols = n <= 4 ? n : n <= 6 || n > 8 ? 3 : 4;
+  return `<ol class="ranking ${n > 8 ? 'dense' : ''}" style="--cols:${cols}">${list.map((e) => `
+    <li data-p="${e.index}" class="${started && e.place === 1 ? 'lead' : ''}">
+      <span class="rname">${started ? `${e.place} ` : ''}${t(e.name)}</span>
+      <span class="rtotal" data-len="${num(e.total).length}">${num(e.total)}</span>
     </li>`).join('')}</ol>`;
 }
 
-function stepButton(attrs, delta, disabled, label) {
-  const text = `${delta < 0 ? '−' : '+'}${Math.abs(delta) > 1 ? Math.abs(delta) : ''}`;
-  return `<button class="btn step ${Math.abs(delta) > 1 ? 'big-step' : ''}" ${attrs}
-    data-delta="${delta}" ${disabled ? 'disabled' : ''} aria-label="${label}">${text}</button>`;
-}
-
-function stepper(field, i, value, c) {
-  const min = core.resolve(field.min ?? 0, c);
-  const max = core.resolve(field.max ?? Infinity, c);
-  const big = field.bigStep;
-  const attrs = `data-action="change" data-key="${field.key}" data-i="${i}"`;
-  const b = (delta, label) => stepButton(attrs, delta, delta < 0 ? value + delta < min : value + delta > max, label);
-  const quick = (field.quick || []).map((q) => {
-    const off = value + q < min || value + q > max;
-    return `<button class="btn step big-step" ${attrs} data-delta="${q}" ${off ? 'disabled' : ''}
-      aria-label="${q} Punkte">${q > 0 ? '+' : '−'}${Math.abs(q)}</button>`;
-  }).join('');
-  return `
-    <div class="stepper">
-      ${big ? b(-big, `${big} weniger`) : ''}
-      ${b(-1, 'weniger')}
-      <span class="value">${num(value)}</span>
-      ${b(1, 'mehr')}
-      ${big ? b(big, `${big} mehr`) : ''}
-    </div>
-    ${quick ? `<div class="stepper quick">${quick}</div>` : ''}`;
+/**
+ * Zeile zum Zählen: die Zahl als Karte, dazu runde Steine für mehr und weniger.
+ * Normal steht die Karte zwischen − und +. Mit ±10 oder Schnell-Buttons liegt sie links und die
+ * Steine stehen daneben, sonst reicht die Breite auf dem Handy nicht.
+ */
+function counterRow({ tag = 'li', head, labelId, attrs, value, min, max, big = 0, quick = [], tone = '' }) {
+  const wide = big || quick.length;
+  const step = (delta, extra = '') => {
+    const size = Math.abs(delta);
+    const off = value + delta < min || value + delta > max;
+    return `<button class="step ${extra}" ${attrs} data-delta="${delta}" ${off ? 'disabled' : ''}
+      aria-label="${size} ${delta < 0 ? 'weniger' : 'mehr'}, jetzt ${value}">${delta < 0 ? '−' : '+'}${wide ? size : ''}</button>`;
+  };
+  const group = (content, extra = '') => `<div class="stepper ${extra}" role="group" aria-labelledby="${labelId}">${content}</div>`;
+  const card = numberCard(value, tone);
+  if (!wide) {
+    return `<${tag} class="entry-row"><div class="who">${head}</div>${group(step(-1) + card + step(1))}</${tag}>`;
+  }
+  const steps = [big && -big, -1, 1, big].filter(Boolean).map((d) => step(d)).join('');
+  return `<${tag} class="entry-row wide">${card}<div class="side">
+    <div class="who">${head}</div>${group(steps)}${quick.length ? group(quick.map((q) => step(q, 'fixed')).join(''), 'quick') : ''}
+  </div></${tag}>`;
 }
 
 function renderEntry() {
@@ -294,63 +393,53 @@ function renderEntry() {
   const numberFields = step.fields.filter((f) => f.type === 'number');
   const playerFields = step.fields.filter((f) => f.type === 'player');
 
-  let rows = '';
-  if (numberFields.length) {
-    rows = c.order.map((i) => {
-      const note = g.playerNote(step.id, e.data, i, c);
-      const pw = warnings.filter((w) => w.player === i);
-      const steppers = numberFields.map((f) => `
-        <div class="field">
-          ${numberFields.length > 1 ? `<span class="flabel">${t(f.label)}</span>` : ''}
-          ${stepper(f, i, e.data[f.key][i], c)}
-        </div>`).join('');
-      return `
-        <li class="entry-row ${pw.length ? 'warn' : ''} ${rowClass(numberFields)}">
-          <div class="who">
-            <span class="pname">${t(c.players[i])}</span>
-            ${i === c.dealer ? `<span class="badge">${t(g.rotationLabel)}</span>` : ''}
-            ${note ? `<span class="note">${t(note)}</span>` : ''}
-          </div>
-          ${steppers}
-        </li>
-        ${pw.map((w) => `<li class="warning">${icon('alert')}<span>${t(w.text)}</span></li>`).join('')}`;
-    }).join('');
-  }
+  const rows = !numberFields.length ? '' : c.order.map((i) => {
+    const note = g.playerNote(step.id, e.data, i, c);
+    const who = `
+      <span class="pname" id="name-${i}">${t(c.players[i])}</span>
+      ${i === c.dealer ? `<span class="tag">${t(g.rotationLabel)}</span>` : ''}
+      ${note ? `<span class="note">${t(note)}</span>` : ''}`;
+    const counters = numberFields.map((f, k) => counterRow({
+      head: `${k === 0 ? who : ''}${numberFields.length > 1 ? `<span class="note">${t(f.label)}</span>` : ''}`,
+      labelId: `name-${i}`,
+      attrs: `data-action="change" data-key="${f.key}" data-i="${i}"`,
+      value: e.data[f.key][i],
+      min: core.resolve(f.min ?? 0, c),
+      max: core.resolve(f.max ?? Infinity, c),
+      big: f.bigStep,
+      quick: f.quick,
+      tone: toneClass(g, step.id, e.data, i, c),
+    })).join('');
+    return counters + warnings.filter((w) => w.player === i).map((w) => `<li>${warning(t(w.text))}</li>`).join('');
+  }).join('');
 
   const pickers = playerFields.map((f) => `
     <div class="picker">
-      <p class="flabel">${t(f.label)}</p>
+      <h3>${t(f.label)}</h3>
       <div class="choices">${c.order.map((i) => `
-        <button class="btn choice ${e.data[f.key] === i ? 'selected' : ''}" data-action="pick-player" data-key="${f.key}" data-i="${i}">${t(c.players[i])}</button>`).join('')}
+        <button class="btn choice" data-action="pick-player" data-key="${f.key}" data-i="${i}" aria-pressed="${e.data[f.key] === i}">${t(c.players[i])}</button>`).join('')}
       </div>
     </div>`).join('');
 
-  const generalWarnings = warnings.filter((w) => w.player === undefined || w.player === null)
-    .map((w) => `<p class="warning">${icon('alert')}<span>${t(w.text)}</span></p>`).join('');
+  const general = warnings.filter((w) => w.player === undefined || w.player === null).map((w) => warning(t(w.text))).join('');
   const last = e.step === g.steps.length - 1;
-  const ok = errors.length === 0;
-  const status = [v.info, errors[0]].filter(Boolean).join(' – ');
+  const status = [v.info, errors[0]].filter(Boolean).join('. ');
 
   return `
-    <section class="card">
+    <section class="entry">
       <h2>${t(core.resolve(step.title, c) || `Runde ${c.round}`)}</h2>
       ${step.hint ? `<p class="hint">${t(core.resolve(step.hint, c))}</p>` : ''}
       ${rows ? `<ol class="entry-list">${rows}</ol>` : ''}
       ${pickers}
-      ${generalWarnings}
-      ${status ? `<p class="sumline ${ok ? 'ok' : 'bad'}">${t(status)}</p>` : ''}
-      <div class="btn-row">
-        ${e.step > 0 ? `<button class="btn" data-action="step-back">${icon('back')}Zurück</button>` : ''}
-        <button class="btn primary big grow" data-action="step-next" ${ok ? '' : 'disabled'}>
-          ${last ? 'Runde abschließen' : t(step.next || 'Weiter')}
-        </button>
+      ${general}
+      <div class="dock">
+        ${status ? `<p class="status">${t(status)}</p>` : ''}
+        <div class="btn-row">
+          ${e.step > 0 ? `<button class="btn" data-action="step-back">${icon('back')}Zurück</button>` : ''}
+          <button class="btn primary grow" data-action="step-next" ${errors.length ? 'disabled' : ''}>${last ? 'Runde abschließen' : t(step.next || 'Weiter')}</button>
+        </div>
       </div>
     </section>`;
-}
-
-// Zeilen mit großen Steppern (z. B. ±10) brechen um, damit sie aufs Handy passen.
-function rowClass(numberFields) {
-  return numberFields.some((x) => x.bigStep || (x.quick && x.quick.length)) || numberFields.length > 1 ? 'wide-row' : '';
 }
 
 function renderTable() {
@@ -359,45 +448,45 @@ function renderTable() {
   const current = state.phase === 'play' ? roundNo() : 0;
   const fixed = g.totalRounds(state.players.length);
   const rowsCount = fixed || state.rounds.length + (state.phase === 'play' ? 1 : 0);
-  const head = state.players.map((p) => `<th>${t(p)}</th>`).join('');
+  const lastStep = g.steps[g.steps.length - 1].id; // dort stehen alle Eingaben der Runde fest
+  const head = state.players.map((p) => `<th scope="col">${t(p)}</th>`).join('');
   let body = '';
   for (let r = 1; r <= rowsCount; r++) {
     const data = state.rounds[r - 1];
     const dealer = core.dealerIndex(r, state.players.length);
+    const c = ctx(r);
     const cells = state.players.map((_, i) => {
-      const mark = i === dealer ? '<span class="g">G</span>' : '';
-      if (!data) return `<td class="empty">${mark}</td>`;
+      const mark = i === dealer ? '<span class="dealer">G</span>' : '';
+      if (!data) return `<td>${mark}</td>`;
       const s = computed[r - 1].scores[i];
-      return `<td>${mark}
-        <span class="at">${t(g.summary(data, i, ctx(r)))}</span>
-        <span class="pts ${s >= 0 ? 'pos' : 'neg'}">${s > 0 ? '+' : ''}${num(s)}</span>
-        <span class="tot">${num(computed[r - 1].totals[i])}</span></td>`;
+      return `<td>
+        <div><span class="at">${t(g.summary(data, i, c))}</span><span class="pts ${toneClass(g, lastStep, data, i, c)}">${s > 0 ? '+' : ''}${num(s)}</span></div>
+        <div>${mark}<span class="tot">${num(computed[r - 1].totals[i])}</span></div></td>`;
     }).join('');
-    body += `<tr class="${r === current ? 'current' : ''}"><th>${r}</th>${cells}</tr>`;
+    body += `<tr class="${data ? '' : 'open'} ${r === current ? 'current' : ''}"><th scope="row">${r}</th>${cells}</tr>`;
   }
   return `
-    <section class="card table-card">
+    <section class="sheet">
       <h2>Block</h2>
-      <p class="hint">Je Zelle: ${t(g.summaryHint)}, Rundenpunkte, Gesamtstand. G = ${t(g.rotationLabel)}.</p>
-      <div class="table-wrap">
+      <div class="table-wrap" data-scroll="block">
         <table class="block">
-          <thead><tr><th>Rd.</th>${head}</tr></thead>
+          <thead><tr><th scope="col"><span class="sr-only">Runde</span></th>${head}</tr></thead>
           <tbody>${body}</tbody>
         </table>
       </div>
+      <p class="hint">${g.summaryHint ? `${t(g.summaryHint)}. ` : ''}Rechts oben die Punkte der Runde, darunter der Gesamtstand. G = ${t(g.rotationLabel)}.</p>
     </section>`;
 }
 
 function renderActions() {
-  const g = game();
   const has = state.rounds.length > 0;
-  const manual = state.phase === 'play' && g.manualEnd;
+  const playing = state.phase === 'play';
   return `
-    <section class="card actions">
-      ${manual ? `<button class="btn wide" data-action="end-game" ${has ? '' : 'disabled'}>${icon('flag')}Spiel beenden</button>` : ''}
+    <section class="actions">
+      ${playing && game().manualEnd ? `<button class="btn wide" data-action="end-game" ${has ? '' : 'disabled'}>${icon('flag')}Spiel beenden</button>` : ''}
       <button class="btn wide" data-action="edit-last" ${has ? '' : 'disabled'}>${icon('pencil')}Letzte Runde bearbeiten</button>
       <button class="btn wide" data-action="undo-last" ${has ? '' : 'disabled'}>${icon('undo')}Letzte Runde rückgängig</button>
-      <button class="btn wide danger" data-action="new-game">Neues Spiel</button>
+      ${playing ? '<button class="btn wide" data-action="new-game">Neues Spiel</button>' : ''}
     </section>`;
 }
 
@@ -407,30 +496,37 @@ function renderPlay() {
   const c = ctx();
   const total = g.totalRounds(c.numPlayers);
   mount(app, `
-    <div class="sticky">
-      ${topbar(`${t(g.name)} · Runde ${c.round}${total ? ` / ${total}` : ''}`,
-        `${t(g.rotationLabel)}: <strong>${t(c.players[c.dealer])}</strong>`)}
+    <header class="head">
+      ${topbar(`Runde ${c.round}${total ? ` <span class="of">von ${total}</span>` : ''}`,
+    `${t(g.name)} · ${t(g.rotationLabel)}: <strong>${t(c.players[c.dealer])}</strong>`)}
       ${renderRanking()}
-    </div>
+    </header>
+    ${saveFailed ? warning('Dieser Browser speichert den Spielstand gerade nicht. Bitte die Seite nicht schließen oder neu laden.') : ''}
     ${renderEntry()}
     ${renderTable()}
     ${renderActions()}`);
 }
 
+/** Spielende: die ersten drei als Kartenhand, alle weiteren darunter. */
 function renderEnd() {
   const g = game();
   const totals = core.currentTotals(g, state.players, state.rounds, opts());
-  const win = core.winners(totals, g.winner);
+  const list = core.ranking(totals, state.players, g.winner);
+  const names = core.winners(totals, g.winner).map((i) => t(state.players[i]));
+  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]} gewinnen` : `${names[0]} gewinnt`;
   mount(app, `
-    <div class="sticky">${topbar(`${t(g.name)} · Spielende`)}</div>
-    <section class="card winner">
-      <p>${win.length > 1 ? 'Gewinner (Gleichstand)' : 'Gewinner'}</p>
-      <h2>${win.map((i) => t(state.players[i])).join(' &amp; ')}</h2>
-      <p class="big-points">${num(totals[win[0]])} Punkte</p>
-    </section>
-    <section class="card final">
-      <h2>Endstand</h2>
-      ${renderRanking()}
+    <header class="head">${topbar(who, `${t(g.name)} · ${plural(state.rounds.length, 'Runde', 'Runden')} gespielt`)}</header>
+    <section>
+      <ol class="podium">${list.slice(0, 3).map((e, pos) => `
+        <li class="pos-${pos} ${e.place === 1 ? 'first' : ''}">
+          <span class="corner">${e.place}</span>
+          <span class="podium-name">${t(e.name)}</span>
+          <span class="podium-total">${num(e.total)}</span>
+          <span class="corner turned" aria-hidden="true">${e.place}</span>
+        </li>`).join('')}</ol>
+      ${list.length > 3 ? `<ol class="rest">${list.slice(3).map((e) => `
+        <li><span class="place">${e.place}</span><span class="rname">${t(e.name)}</span><span class="rtotal">${num(e.total)}</span></li>`).join('')}</ol>` : ''}
+      <button class="btn primary wide" data-action="new-game">Neues Spiel</button>
     </section>
     ${adSlot('spielende')}
     ${renderTable()}
@@ -441,13 +537,39 @@ function renderSettings() {
   const g = game();
   const o = core.gameOptions(g, opts());
   pendingTexts = [];
-  mount(settingsBody, g.options.length
-    ? g.options.map((opt, idx) => `
-      <label class="switch-row">
-        <span><strong>${t(opt.label)}</strong>${opt.description ? `<br><small>${t(opt.description)}</small>` : ''}</span>
-        <input type="checkbox" class="switch" data-option-index="${idx}" ${o[opt.id] ? 'checked' : ''}>
-      </label>`).join('')
-    : `<p class="hint">Für ${t(g.name)} gibt es keine zusätzlichen Regeln.</p>`);
+  mount(settingsBody, g.options.map((opt, idx) => `
+    <label class="switch-row">
+      <span><strong>${t(opt.label)}</strong>${opt.description ? `<small>${t(opt.description)}</small>` : ''}</span>
+      <input type="checkbox" class="switch" data-option-index="${idx}" ${o[opt.id] ? 'checked' : ''}>
+    </label>`).join(''));
+}
+
+/* ---------- Rückfragen im Aussehen der App (statt confirm) ---------- */
+
+const askDialog = document.createElement('dialog');
+askDialog.setAttribute('aria-labelledby', 'ask-title');
+askDialog.innerHTML = `
+  <form method="dialog">
+    <h2 id="ask-title"></h2>
+    <p id="ask-text"></p>
+    <div class="btn-row">
+      <button class="btn grow" value="">Abbrechen</button>
+      <button class="btn primary grow" value="ok" id="ask-ok"></button>
+    </div>
+  </form>`;
+document.body.append(askDialog);
+
+/** Fragt nach und liefert true, wenn bestätigt wurde. Escape und „Abbrechen“ zählen als Nein. */
+function ask(title, text, okLabel) {
+  if (!askDialog.showModal) return Promise.resolve(confirm(`${title}\n\n${text}`)); // iPhones vor iOS 15.4
+  askDialog.querySelector('#ask-title').textContent = title;
+  askDialog.querySelector('#ask-text').textContent = text;
+  askDialog.querySelector('#ask-ok').textContent = okLabel;
+  askDialog.returnValue = '';
+  askDialog.showModal();
+  return new Promise((resolve) => {
+    askDialog.addEventListener('close', () => resolve(askDialog.returnValue === 'ok'), { once: true });
+  });
 }
 
 /* ---------- Baukasten: eigenes Spiel erstellen / bearbeiten ---------- */
@@ -470,51 +592,48 @@ const BUILDER_CHOICES = {
   winner: ['highest', 'lowest'],
 };
 
-function builderStepper(key, value, big = 0, i = '') {
-  const [min, max] = BUILDER_RANGES[key];
-  const attrs = `data-action="b-change" data-key="${key}" data-i="${i}"`;
-  const b = (delta, label) => stepButton(attrs, delta, delta < 0 ? value + delta < min : value + delta > max, label);
-  return `
-    <div class="stepper">
-      ${big ? b(-big, `${big} weniger`) : ''}
-      ${b(-1, 'weniger')}
-      <span class="value">${num(value)}</span>
-      ${b(1, 'mehr')}
-      ${big ? b(big, `${big} mehr`) : ''}
-    </div>`;
-}
-
 function builderRow(label, key, big = 0) {
-  return `
-    <div class="entry-row ${big ? 'wide-row' : ''}">
-      <div class="who"><span class="pname">${label}</span></div>
-      <div class="field">${builderStepper(key, builder.draft[key], big)}</div>
-    </div>`;
+  const [min, max] = BUILDER_RANGES[key];
+  return counterRow({
+    tag: 'div',
+    head: `<span class="pname" id="b-${key}">${label}</span>`,
+    labelId: `b-${key}`,
+    attrs: `data-action="b-change" data-key="${key}"`,
+    value: builder.draft[key],
+    min,
+    max,
+    big,
+  });
 }
 
 function segment(key, options) {
-  const d = builder.draft;
   return `<div class="choices">${options.map(([value, label]) => `
-    <button class="btn choice ${d[key] === value ? 'selected' : ''}" data-action="b-set" data-key="${key}" data-value="${value}">${label}</button>`).join('')}
+    <button class="btn choice" data-action="b-set" data-key="${key}" data-value="${value}" aria-pressed="${builder.draft[key] === value}">${label}</button>`).join('')}
   </div>`;
 }
 
 function renderBuilder() {
   const d = builder.draft;
+  const [quickMin, quickMax] = BUILDER_RANGES.quickValues;
   const scoringPart = d.scoringType === 'points'
     ? `
       <label class="switch-row">
-        <span><strong>Negative Punkte erlaubt</strong></span>
+        <strong>Negative Punkte erlaubt</strong>
         <input type="checkbox" class="switch" id="b-neg" ${d.allowNegative ? 'checked' : ''}>
       </label>
-      <p class="flabel">Schnell-Buttons (optional, höchstens ${QUICK_MAX})</p>
-      ${d.quickValues.map((v, i) => `
-        <div class="entry-row wide-row">
-          <div class="who"><span class="pname">Button ${i + 1}</span></div>
-          <div class="field">${builderStepper('quickValues', v, 10, i)}</div>
-          <button class="btn wide danger" data-action="b-quick-remove" data-i="${i}">${icon('x')}Button ${i + 1} entfernen</button>
-        </div>`).join('')}
-      <button class="btn wide" data-action="b-quick-add" ${d.quickValues.length >= QUICK_MAX ? 'disabled' : ''}>${icon('plus')}Schnell-Button</button>`
+      ${d.quickValues.map((v, i) => counterRow({
+    tag: 'div',
+    head: `<span class="pname" id="b-quick-${i}">Schnell-Button ${i + 1}</span>
+      <button class="remove" data-action="b-quick-remove" data-i="${i}" aria-label="Schnell-Button ${i + 1} entfernen">${icon('x')}</button>`,
+    labelId: `b-quick-${i}`,
+    attrs: `data-action="b-change" data-key="quickValues" data-i="${i}"`,
+    value: v,
+    min: quickMin,
+    max: quickMax,
+    big: 10,
+  })).join('')}
+      <button class="btn wide" data-action="b-quick-add" ${d.quickValues.length >= QUICK_MAX ? 'disabled' : ''}>${icon('plus')}Schnell-Button</button>
+      <p class="hint">Für Werte, die oft vorkommen, zum Beispiel +25. Höchstens ${QUICK_MAX}.</p>`
     : `
       ${builderRow('Grundwert bei Treffer', 'base', 10)}
       ${builderRow('Punkte pro Stich bei Treffer', 'perTrick', 10)}
@@ -525,49 +644,49 @@ function renderBuilder() {
       <p class="hint">Runden = Kartenanzahl ÷ Spieler (abgerundet). In Runde n hat jeder n Karten.</p>` : '';
 
   mount(app, `
-    ${topbar(builder.editingId ? 'Eigenes Spiel bearbeiten' : 'Eigenes Spiel erstellen', '', false)}
-    <section class="card">
-      <h2>Name</h2>
+    <header class="head">${topbar(builder.editingId ? 'Eigenes Spiel bearbeiten' : 'Eigenes Spiel', '', false)}</header>
+    <section>
+      <h2><label for="b-name">Name</label></h2>
       <input type="text" id="b-name" class="name-input" maxlength="${NAME_MAX}"
              placeholder="z. B. Unser Familienspiel" autocomplete="off" enterkeyhint="done">
       <p class="error" data-err="name"></p>
     </section>
-    <section class="card">
+    <section>
       <h2>Spieleranzahl</h2>
-      ${builderRow('Minimum', 'minPlayers')}
-      ${builderRow('Maximum', 'maxPlayers')}
+      ${builderRow('Mindestens', 'minPlayers')}
+      ${builderRow('Höchstens', 'maxPlayers')}
       <p class="error" data-err="players"></p>
     </section>
-    <section class="card">
-      <h2>Wertungsart</h2>
+    <section>
+      <h2>Wertung</h2>
       ${segment('scoringType', [['points', 'Punkte eintragen'], ['bids', 'Ansage &amp; Ergebnis']])}
       ${scoringPart}
       <p class="error" data-err="scoring"></p>
     </section>
-    <section class="card">
+    <section>
       <h2>Rundenzahl</h2>
       ${segment('roundsType', [['fixed', 'Feste Anzahl'], ['cards', 'Karten ÷ Spieler'], ['unlimited', 'Unbegrenzt']])}
       ${roundsPart}
       <p class="error" data-err="rounds"></p>
     </section>
-    <section class="card">
+    <section>
       <h2>Spielende</h2>
-      ${segment('endType', [['lastRound', 'Nach der letzten Runde'], ['limit', 'Punktegrenze erreicht'], ['manual', 'Manuell per Button']])}
+      ${segment('endType', [['lastRound', 'Nach der letzten Runde'], ['limit', 'Punktegrenze erreicht'], ['manual', 'Per Button']])}
       ${d.endType === 'limit' ? builderRow('Punktegrenze', 'limit', 10) : ''}
       <p class="error" data-err="end"></p>
     </section>
-    <section class="card">
-      <h2>Gewinner</h2>
+    <section>
+      <h2>Wer gewinnt?</h2>
       ${segment('winner', [['highest', 'Höchste Punktzahl'], ['lowest', 'Niedrigste Punktzahl']])}
       <p class="error" data-err="winner"></p>
     </section>
-    <section class="card">
-      <p class="error center" data-err="general"></p>
+    <div class="dock">
+      <p class="status" data-err="general"></p>
       <div class="btn-row">
         <button class="btn" data-action="b-cancel">Abbrechen</button>
-        <button class="btn primary big grow" data-action="b-save" id="b-save">Speichern</button>
+        <button class="btn primary grow" data-action="b-save" id="b-save">Speichern</button>
       </div>
-    </section>`);
+    </div>`);
   app.querySelector('#b-name').value = d.name;
   updateBuilderErrors();
 }
@@ -590,6 +709,13 @@ function updateBuilderErrors() {
 
 function toTop() { window.scrollTo({ top: 0 }); }
 
+// Der Weiter-Knopf sitzt in jeder Ansicht an derselben Stelle. Ein Doppeltipp würde sonst gleich den
+// nächsten Schritt mitnehmen – bei eigenen Spielen sogar eine leere Runde abschließen.
+const DOUBLE_TAP_MS = 500;
+let lastAdvance = -Infinity;
+const isDoubleTap = () => performance.now() - lastAdvance < DOUBLE_TAP_MS;
+const markAdvance = () => { lastAdvance = performance.now(); };
+
 const actions = {
   settings() {
     renderSettings();
@@ -604,6 +730,7 @@ const actions = {
   add() {
     state.players.push('');
     render();
+    app.querySelector(`.name-input[data-i="${state.players.length - 1}"]`).focus();
   },
   remove(btn) {
     if (state.players.length > 1) state.players.splice(Number(btn.dataset.i), 1);
@@ -622,7 +749,9 @@ const actions = {
     state.rounds = [];
     state.phase = 'play';
     state.entry = newEntry();
+    markAdvance();
     render();
+    toTop();
   },
 
   change(btn) {
@@ -645,7 +774,8 @@ const actions = {
     if (state.entry.step > 0) state.entry.step--;
     render();
   },
-  'step-next'() {
+  async 'step-next'() {
+    if (isDoubleTap()) return;
     const g = game();
     const c = ctx();
     const e = state.entry;
@@ -653,7 +783,7 @@ const actions = {
     const v = g.validate(step.id, e.data, c) || {};
     if ((v.errors || []).length) return;
     const warnings = v.warnings || [];
-    if (warnings.length && !confirm(`${warnings.map((w) => w.text).join('\n')}\n\nTrotzdem weiter?`)) return;
+    if (warnings.length && !await ask('Trotzdem weiter?', warnings.map((w) => w.text).join('\n'), 'Weiter')) return;
     if (e.step < g.steps.length - 1) {
       e.step++;
     } else {
@@ -665,37 +795,39 @@ const actions = {
         state.entry = newEntry();
       }
     }
+    markAdvance();
     render();
     toTop();
   },
 
-  'end-game'() {
+  async 'end-game'() {
     if (!state.rounds.length) return;
-    if (!confirm('Spiel jetzt beenden? Eingaben der laufenden Runde werden verworfen.')) return;
+    if (!await ask('Spiel jetzt beenden?', 'Eingaben der laufenden Runde werden verworfen.', 'Beenden')) return;
     state.phase = 'end';
     state.entry = null;
     render();
     toTop();
   },
-  'edit-last'() {
+  async 'edit-last'() {
     if (!state.rounds.length) return;
-    if (!confirm(`Runde ${state.rounds.length} wieder öffnen und bearbeiten? Eingaben der laufenden Runde gehen verloren.`)) return;
+    const lost = state.phase === 'play' ? ' Eingaben der laufenden Runde gehen verloren.' : '';
+    if (!await ask(`Runde ${state.rounds.length} bearbeiten?`, `Die Runde wird mit ihren Eingaben wieder geöffnet.${lost}`, 'Bearbeiten')) return;
     state.entry = { step: 0, data: state.rounds.pop() };
     state.phase = 'play';
     render();
     toTop();
   },
-  'undo-last'() {
+  async 'undo-last'() {
     if (!state.rounds.length) return;
-    if (!confirm(`Runde ${state.rounds.length} komplett rückgängig machen? Die Eingaben dieser Runde werden gelöscht.`)) return;
+    if (!await ask(`Runde ${state.rounds.length} rückgängig machen?`, 'Die Eingaben dieser Runde werden gelöscht.', 'Runde löschen')) return;
     state.rounds.pop();
     state.phase = 'play';
     state.entry = newEntry();
     render();
     toTop();
   },
-  'new-game'() {
-    if (!confirm('Neues Spiel starten? Der aktuelle Spielstand wird gelöscht.')) return;
+  async 'new-game'() {
+    if (!await ask('Neues Spiel?', 'Der aktuelle Spielstand wird gelöscht. Die Namen bleiben eingetragen.', 'Neues Spiel')) return;
     state = defaultState(state);
     render();
     toTop();
@@ -714,10 +846,10 @@ const actions = {
     render();
     toTop();
   },
-  'custom-delete'() {
+  async 'custom-delete'() {
     const cfg = findCustom(state.gameId);
     if (!cfg) return;
-    if (!confirm(`Eigenes Spiel „${cfg.name}“ wirklich löschen?`)) return;
+    if (!await ask(`„${cfg.name}“ löschen?`, 'Das eigene Spiel verschwindet aus der Auswahl.', 'Löschen')) return;
     customGames = customGames.filter((c) => c.id !== cfg.id);
     saveCustomGames();
     state.gameId = games[0].id;
@@ -790,6 +922,9 @@ app.addEventListener('click', (ev) => {
   if (fn) fn(btn);
 });
 
+// iPhones zeigen den gedrückten Zustand (:active) nur, wenn es einen Touch-Empfänger gibt.
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 app.addEventListener('input', (ev) => {
   if (ev.target.id === 'b-name' && builder) {
     builder.draft.name = ev.target.value;
@@ -822,20 +957,32 @@ settingsBody.addEventListener('change', (ev) => {
   render();
 });
 
-// Start: Falls ein gespeicherter Stand trotz Prüfung nicht darstellbar ist, neu beginnen statt abstürzen.
+// Start: Falls ein gespeicherter Stand trotz Prüfung nicht darstellbar ist, nicht abstürzen. Erst wird
+// alles gesichert, dann nur die angefangene Eingabe verworfen – neu begonnen wird erst, wenn das nicht hilft.
 try {
   render();
 } catch (e) {
   console.error(e);
-  backupState(); // nichts verwerfen: Stand sichern, dann neu beginnen
-  state = defaultState();
-  builder = null;
-  render();
+  backupState();
+  try {
+    state.entry = null;
+    render();
+  } catch (e2) {
+    state = defaultState();
+    render();
+  }
 }
 
 /* ---------- Offline (Service Worker) ---------- */
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => { /* dann eben ohne Offline-Modus */ });
+  });
+  // Neue Version fertig geladen: auf dem Startbildschirm gleich zeigen, ein laufendes Spiel nicht stören.
+  let hadVersion = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    const typing = document.activeElement && document.activeElement.matches('input');
+    if (hadVersion && state.phase === 'setup' && !builder && !typing) location.reload();
+    hadVersion = true;
   });
 }
