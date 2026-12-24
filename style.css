@@ -111,6 +111,11 @@
   --icon-stroke: 2.25;
   --dur: 140ms;
 
+  /* Platz oben: Uhr und Akku. In der installierten iPhone-App legt iOS darunter noch einen Weichzeichner,
+     der gut 35 pt tiefer reicht – Überschriften beginnen erst danach. Ohne Statusleiste (Computer,
+     Android, Handy quer) bleibt es 0. */
+  --top: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 22px));
+
   color-scheme: light dark;
 }
 
@@ -265,7 +270,7 @@ section + section { padding-top: 0; }
   position: sticky;
   top: 0;
   z-index: 5;
-  padding: calc(var(--sp-3) + env(safe-area-inset-top)) 0 var(--sp-3);
+  padding: calc(var(--sp-3) + var(--top)) 0 var(--sp-3);
 }
 .head.start { position: static; padding-bottom: var(--sp-4); }
 .head.start h1 { font-size: var(--fs-xxl); font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
@@ -727,7 +732,7 @@ dialog :focus-visible { outline-color: var(--ink); }
 .page p { margin: 0 0 var(--sp-3); }
 .page .hint { color: var(--ink-soft); }
 .page :focus-visible { outline-color: var(--ink); }
-.back-link { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap-min); margin-top: calc(var(--sp-2) + env(safe-area-inset-top)); font-weight: 700; }
+.back-link { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap-min); margin-top: calc(var(--sp-2) + var(--top)); font-weight: 700; }
 
 /* ---------- Sehr schmale Handys: Steine etwas kleiner ---------- */
 
