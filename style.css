@@ -317,12 +317,15 @@ button { font: inherit; color: inherit; }
 
 .btn.primary { background: var(--action); color: var(--action-ink); font-size: 1.125rem; }
 .btn.primary:active:not(:disabled) { background: var(--action); filter: brightness(0.92); }
-.btn.primary:disabled { background: var(--chip); color: var(--on); }
+.btn.primary:disabled, .btn.primary.unsure { background: var(--chip); color: var(--on); }
+.btn.primary.unsure:active { background: var(--press); filter: none; }
 
 .btn.wide { display: flex; width: 100%; }
 .btn.wide + .btn.wide { margin-top: var(--sp-2); }
 .btn.grow { flex: 1; }
 .btn.round { flex: none; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; }
+.btn.small { min-height: var(--tap-min); padding: var(--sp-1) var(--sp-3); }
+.btn.small.on { background: var(--action); color: var(--action-ink); }
 .btn-row { display: flex; gap: var(--sp-2); }
 
 /* Auswahl: gewählt = Akzentfarbe */
@@ -507,6 +510,10 @@ section > .name-input:focus { box-shadow: 0 0 0 3px var(--action); }
 /* ---------- Eingabe einer Runde ---------- */
 
 .entry { padding-bottom: 0; }
+/* Knöpfe für Sonderkarten neben der Überschrift; der Hinweis darunter behält seinen Abstand */
+.entry-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-3); margin: -6px 0 2px; }
+.entry-head h2 { margin: 0; }
+.extras { display: flex; gap: var(--sp-2); }
 .entry-list { margin: 0 0 var(--sp-3); padding: 0; list-style: none; }
 .entry-row { display: flex; align-items: center; gap: var(--sp-3); padding: 5px 0; }
 
@@ -616,6 +623,12 @@ section.sheet, .entry + .sheet { padding: var(--sp-5) 0 var(--sp-4); }
   font-weight: 700;
   line-height: 1;
 }
+/* Runde mit Sonderkarte: kleines Symbol, unter der Tabelle erklärt */
+.mark, .legend { color: var(--ink-soft); white-space: nowrap; }
+.mark { position: relative; display: inline-grid; } /* relative: sonst macht der Vorlesetext die Seite breiter */
+.mark .icon, .legend .icon { width: 19px; height: 19px; }
+.block th .mark { display: grid; justify-content: center; }
+.legend .icon { margin-bottom: -4px; }
 /* noch nicht gespielte Runden: schmale Zeilen */
 .block tr.open th, .block tr.open td { padding-top: 3px; padding-bottom: 3px; }
 .block tr.current > * { background: var(--sheet-2); }
@@ -680,6 +693,16 @@ dialog :focus-visible { outline-color: var(--ink); }
 #settings-body { margin-bottom: var(--sp-4); }
 #settings-body small { color: var(--ink-soft); }
 
+/* Zusatz je Spieler, z. B. neue Ansage nach einer Sonderkarte: Name links, Auswahl in Spalten rechts */
+.extra-list { margin: 0 0 var(--sp-4); padding: 0; list-style: none; }
+.extra-list li { display: flex; align-items: center; gap: var(--sp-3); padding: 5px 0; }
+.extra-list li + li { border-top: 1px solid var(--sheet-line); }
+.extra-list .pname { flex: 1; min-width: 0; }
+.extra-list .choices { flex: none; flex-wrap: nowrap; }
+.extra-list .choices > * { flex: none; width: var(--tap); min-width: 0; padding: 0; }
+.extra-list .choice { font-size: var(--fs-lg); }
+#extra-title:focus-visible { outline: none; }
+
 .switch {
   -webkit-appearance: none;
   appearance: none;
@@ -734,12 +757,15 @@ dialog :focus-visible { outline-color: var(--ink); }
 .page :focus-visible { outline-color: var(--ink); }
 .back-link { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--tap-min); margin-top: calc(var(--sp-2) + var(--top)); font-weight: 700; }
 
-/* ---------- Sehr schmale Handys: Steine etwas kleiner ---------- */
+/* ---------- Sehr schmale Handys: Steine und Auswahl etwas kleiner ---------- */
 
 @media (max-width: 359px) {
   .entry-row.wide { gap: 10px; }
   .wide .stepper { gap: var(--sp-1); }
   .wide .step:not(.fixed) { width: 47px; height: 47px; }
+  .btn.small { gap: 5px; padding: var(--sp-1) var(--sp-2); }
+  .extra-list .choices { gap: 6px; }
+  .extra-list .choices > * { width: var(--tap-min); }
 }
 
 /* ---------- Sehr flache Bildschirme (Handy quer): nichts festhalten ---------- */
@@ -770,8 +796,8 @@ dialog :focus-visible { outline-color: var(--ink); }
 /* ---------- Maus: Knöpfe reagieren beim Drüberfahren ---------- */
 
 @media (hover: hover) {
-  .btn:hover:not(:disabled):not(.primary):not([aria-pressed="true"]), .step:hover:not(:disabled) { background: var(--press); }
-  dialog .btn:hover:not(.primary) { background: var(--sheet-line); }
+  .btn:hover:not(:disabled):not(.primary):not([aria-pressed="true"]):not(.on), .step:hover:not(:disabled) { background: var(--press); }
+  dialog .btn:hover:not(.primary):not([aria-pressed="true"]) { background: var(--sheet-line); }
   .player-row button:hover:not(:disabled) { color: var(--ink); }
 }
 

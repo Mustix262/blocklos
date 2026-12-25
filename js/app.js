@@ -382,14 +382,25 @@ function counterRow({ tag = 'li', head, labelId, attrs, value, min, max, big = 0
   </div></${tag}>`;
 }
 
+/** Zusatz-Knöpfe, die im aktuellen Schritt gebraucht werden, z. B. für Sonderkarten. */
+const currentExtras = () => (game().steps[state.entry.step].extras || []).filter((x) => x.when(ctx(), state.entry.data));
+
+function extraButton(x, data, c) {
+  const used = core.extraUsed(x, data, c);
+  return `<button class="btn small ${used ? 'on' : ''}" data-action="extra" data-key="${x.key}"
+    ${x.choices ? 'aria-haspopup="dialog"' : `aria-pressed="${used}"`}>${icon(x.icon)}${t(x.label)}</button>`;
+}
+
 function renderEntry() {
   const g = game();
   const c = ctx();
   const e = state.entry;
   const step = g.steps[e.step];
+  const extras = currentExtras();
   const v = g.validate(step.id, e.data, c) || {};
   const errors = v.errors || [];
-  const warnings = v.warnings || [];
+  const warnings = (v.warnings || []).filter((w) => !w.onNext); // die übrigen fragt erst der Weiter-Knopf ab
+  const unsure = (v.warnings || []).some((w) => w.onNext); // … und trägt so lange nicht die Akzentfarbe
   const numberFields = step.fields.filter((f) => f.type === 'number');
   const playerFields = step.fields.filter((f) => f.type === 'player');
 
@@ -398,6 +409,7 @@ function renderEntry() {
     const who = `
       <span class="pname" id="name-${i}">${t(c.players[i])}</span>
       ${i === c.dealer ? `<span class="tag">${t(g.rotationLabel)}</span>` : ''}
+      ${extras.filter((x) => x.choices && core.extraValue(x, e.data, i, c)).map((x) => `<span class="tag">${t(x.label)}</span>`).join('')}
       ${note ? `<span class="note">${t(note)}</span>` : ''}`;
     const counters = numberFields.map((f, k) => counterRow({
       head: `${k === 0 ? who : ''}${numberFields.length > 1 ? `<span class="note">${t(f.label)}</span>` : ''}`,
@@ -424,11 +436,12 @@ function renderEntry() {
   const general = warnings.filter((w) => w.player === undefined || w.player === null).map((w) => warning(t(w.text))).join('');
   const last = e.step === g.steps.length - 1;
   const status = [v.info, errors[0]].filter(Boolean).join('. ');
+  const heading = `<h2>${t(core.resolve(step.title, c) || `Runde ${c.round}`)}</h2>`;
 
   return `
     <section class="entry">
-      <h2>${t(core.resolve(step.title, c) || `Runde ${c.round}`)}</h2>
-      ${step.hint ? `<p class="hint">${t(core.resolve(step.hint, c))}</p>` : ''}
+      ${extras.length ? `<div class="entry-head">${heading}<div class="extras">${extras.map((x) => extraButton(x, e.data, c)).join('')}</div></div>` : heading}
+      ${step.hint ? `<p class="hint">${t(core.resolve(step.hint, c, e.data))}</p>` : ''}
       ${rows ? `<ol class="entry-list">${rows}</ol>` : ''}
       ${pickers}
       ${general}
@@ -436,7 +449,7 @@ function renderEntry() {
         ${status ? `<p class="status">${t(status)}</p>` : ''}
         <div class="btn-row">
           ${e.step > 0 ? `<button class="btn" data-action="step-back">${icon('back')}Zurück</button>` : ''}
-          <button class="btn primary grow" data-action="step-next" ${errors.length ? 'disabled' : ''}>${last ? 'Runde abschließen' : t(step.next || 'Weiter')}</button>
+          <button class="btn primary ${unsure ? 'unsure ' : ''}grow" data-action="step-next" ${errors.length ? 'disabled' : ''}>${last ? 'Runde abschließen' : t(step.next || 'Weiter')}</button>
         </div>
       </div>
     </section>`;
@@ -449,6 +462,12 @@ function renderTable() {
   const fixed = g.totalRounds(state.players.length);
   const rowsCount = fixed || state.rounds.length + (state.phase === 'play' ? 1 : 0);
   const lastStep = g.steps[g.steps.length - 1].id; // dort stehen alle Eingaben der Runde fest
+  const extras = g.steps.flatMap((s) => s.extras || []);
+  const shown = new Set(); // Zusätze, die in der Tabelle vorkommen: Ihr Symbol wird darunter erklärt
+  const extraMark = (x) => {
+    shown.add(x);
+    return `<span class="mark">${icon(x.icon)}<span class="sr-only">${t(x.label)}</span></span>`;
+  };
   const head = state.players.map((p) => `<th scope="col">${t(p)}</th>`).join('');
   let body = '';
   for (let r = 1; r <= rowsCount; r++) {
@@ -459,11 +478,13 @@ function renderTable() {
       const mark = i === dealer ? '<span class="dealer">G</span>' : '';
       if (!data) return `<td>${mark}</td>`;
       const s = computed[r - 1].scores[i];
+      const marks = extras.filter((x) => x.choices && core.extraValue(x, data, i, c)).map(extraMark).join('');
       return `<td>
         <div><span class="at">${t(g.summary(data, i, c))}</span><span class="pts ${toneClass(g, lastStep, data, i, c)}">${s > 0 ? '+' : ''}${num(s)}</span></div>
-        <div>${mark}<span class="tot">${num(computed[r - 1].totals[i])}</span></div></td>`;
+        <div>${mark}${marks}<span class="tot">${num(computed[r - 1].totals[i])}</span></div></td>`;
     }).join('');
-    body += `<tr class="${data ? '' : 'open'} ${r === current ? 'current' : ''}"><th scope="row">${r}</th>${cells}</tr>`;
+    const roundMarks = data ? extras.filter((x) => !x.choices && core.extraUsed(x, data, c)).map(extraMark).join('') : '';
+    body += `<tr class="${data ? '' : 'open'} ${r === current ? 'current' : ''}"><th scope="row">${r}${roundMarks}</th>${cells}</tr>`;
   }
   return `
     <section class="sheet">
@@ -474,7 +495,7 @@ function renderTable() {
           <tbody>${body}</tbody>
         </table>
       </div>
-      <p class="hint">${g.summaryHint ? `${t(g.summaryHint)}. ` : ''}Rechts oben die Punkte der Runde, darunter der Gesamtstand. G = ${t(g.rotationLabel)}.</p>
+      <p class="hint">${g.summaryHint ? `${t(g.summaryHint)}. ` : ''}Rechts oben die Punkte der Runde, darunter der Gesamtstand. G = ${t(g.rotationLabel)}.${[...shown].map((x) => ` <span class="legend">${icon(x.icon)} = ${t(x.label)}.</span>`).join('')}</p>
     </section>`;
 }
 
@@ -571,6 +592,52 @@ function ask(title, text, okLabel) {
     askDialog.addEventListener('close', () => resolve(askDialog.returnValue === 'ok'), { once: true });
   });
 }
+
+/* ---------- Zusatz mit Auswahl je Spieler (extras im Eingabeschritt), z. B. für eine Sonderkarte ---------- */
+
+const extraDialog = document.createElement('dialog');
+extraDialog.setAttribute('aria-labelledby', 'extra-title');
+document.body.append(extraDialog);
+let openExtra = null; // Zusatz, der gerade im Dialog steht
+
+/** Alle Spieler mit ihren Auswahlfeldern. */
+function showExtra(extra) {
+  openExtra = extra;
+  const c = ctx();
+  const choice = (o, i) => (o ? `<button type="button" class="btn choice" data-i="${i}" data-value="${Number(o.value)}" aria-pressed="${!!o.active}">${t(o.label)}</button>` : '<span></span>');
+  pendingTexts = [];
+  mount(extraDialog, `
+    <form method="dialog">
+      <h2 id="extra-title" tabindex="-1" autofocus>${t(extra.label)}</h2>
+      <p>${t(extra.hint)}</p>
+      <ol class="extra-list">${c.order.map((i) => `
+        <li>
+          <span class="pname" id="extra-${i}">${t(c.players[i])}</span>
+          <div class="choices" role="group" aria-labelledby="extra-${i}">${extra.choices(state.entry.data, i, c).map((o) => choice(o, i)).join('')}</div>
+        </li>`).join('')}</ol>
+      <button class="btn wide" value="">Schließen</button>
+    </form>`);
+  extraDialog.showModal();
+  markAdvance();
+}
+
+// Ein Tipp genügt: Das Feld färbt sich, kurz darauf geht der Dialog zu und die Liste zeigt die Änderung.
+// Die kleine Pause fängt auch Doppeltipps ab, die sonst einen Knopf unter dem Dialog träfen.
+const EXTRA_CLOSE_MS = 250;
+let extraClosing = 0;
+
+extraDialog.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('[data-value]');
+  if (!btn || extraClosing || isDoubleTap()) return;
+  core.setExtra(openExtra, state.entry.data, Number(btn.dataset.i), Number(btn.dataset.value), ctx());
+  for (const other of btn.parentElement.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === btn));
+  extraClosing = setTimeout(() => extraDialog.close(), EXTRA_CLOSE_MS);
+});
+extraDialog.addEventListener('close', () => {
+  clearTimeout(extraClosing);
+  extraClosing = 0;
+  render();
+});
 
 /* ---------- Baukasten: eigenes Spiel erstellen / bearbeiten ---------- */
 
@@ -710,7 +777,8 @@ function updateBuilderErrors() {
 function toTop() { window.scrollTo({ top: 0 }); }
 
 // Der Weiter-Knopf sitzt in jeder Ansicht an derselben Stelle. Ein Doppeltipp würde sonst gleich den
-// nächsten Schritt mitnehmen – bei eigenen Spielen sogar eine leere Runde abschließen.
+// nächsten Schritt mitnehmen – bei eigenen Spielen sogar eine leere Runde abschließen. Auch der Dialog
+// für Sonderkarten geht genau unter dem Finger auf.
 const DOUBLE_TAP_MS = 500;
 let lastAdvance = -Infinity;
 const isDoubleTap = () => performance.now() - lastAdvance < DOUBLE_TAP_MS;
@@ -768,6 +836,16 @@ const actions = {
   'pick-player'(btn) {
     state.entry.data[btn.dataset.key] = Number(btn.dataset.i);
     render();
+  },
+  extra(btn) {
+    const extra = currentExtras().find((x) => x.key === btn.dataset.key);
+    if (!extra) return;
+    if (extra.choices) {
+      showExtra(extra);
+    } else {
+      core.toggleExtra(extra, state.entry.data);
+      render();
+    }
   },
 
   'step-back'() {

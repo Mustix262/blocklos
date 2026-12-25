@@ -37,6 +37,30 @@ function inRange(values, round) {
 
 const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
+/* ---------- Sonderkarten der Jubiläumsausgaben (Schalter „specialCards“) ----------
+ * Für den Punkteblock zählen nur zwei, beide haben einen Knopf bei den Stichen (extras):
+ *   Wolke – wer ihren Stich gewinnt, ändert die eigene Ansage um eins nach oben oder unten
+ *   Bombe – ihr Stich zählt für niemanden, in der Summe fehlt dann einer (data.bomb = 1)
+ * Beide können ein zweites Mal drankommen, wenn die Hexe sie aus dem Stich zurückholt.
+ */
+const bombPlayed = (data) => data.bomb === 1;
+
+/**
+ * Änderung durch die Wolke: −1, 0 oder +1. data.cloud hat je Spieler einen Wert und fehlt, solange in der
+ * Runde nichts geändert wurde. Was unter 0 oder über die Rundenzahl führen würde, zählt nicht.
+ */
+function cloudShift(data, i, round) {
+  const shift = data.cloud ? data.cloud[i] : 0;
+  return (shift === 1 || shift === -1) && inRange([data.bids[i] + shift], round) ? shift : 0;
+}
+
+/** Ansage, die am Ende gewertet wird. */
+export function finalBid(data, i, round) {
+  return data.bids[i] + cloudShift(data, i, round);
+}
+
+const changedBids = (data, round) => data.bids.filter((_, i) => cloudShift(data, i, round) !== 0).length;
+
 export default {
   id: 'wizard',
   name: 'Wizard',
@@ -54,6 +78,12 @@ export default {
       description: 'Die Summe der Ansagen darf nicht der Rundenzahl entsprechen. Der letzte Ansager bekommt eine Warnung.',
       default: false,
     },
+    {
+      id: 'specialCards',
+      label: 'Sonderkarten Wolke und Bombe',
+      description: 'Zwei Knöpfe bei den Stichen: „Wolke“ ändert eine Ansage um eins, mit „Bombe“ zählt ein Stich für niemanden.',
+      default: false,
+    },
   ],
 
   totalRounds: (numPlayers) => roundCount(numPlayers),
@@ -69,8 +99,32 @@ export default {
     {
       id: 'tricks',
       title: 'Stiche',
-      hint: 'Wie viele Stiche hat jeder tatsächlich gemacht?',
+      hint: (c, data) => (bombPlayed(data) ? 'Bombe gespielt: Ein Stich zählt für niemanden.'
+        : 'Wie viele Stiche hat jeder tatsächlich gemacht?'),
       fields: [{ key: 'tricks', type: 'number', label: 'Stiche', min: 0, max: (c) => c.round }],
+      // Schalter später ausgeschaltet: Runden mit Sonderkarten müssen sich trotzdem berichtigen lassen (when).
+      extras: [
+        {
+          key: 'cloud',
+          label: 'Wolke',
+          icon: 'cloud',
+          when: (c, data) => c.options.specialCards || changedBids(data, c.round) > 0,
+          hint: 'Stich mit der Wolke gewonnen? Dann die neue Ansage antippen.',
+          choices(data, i, c) {
+            const now = cloudShift(data, i, c.round);
+            return [-1, 0, 1].map((shift) => {
+              const bid = data.bids[i] + shift;
+              return inRange([bid], c.round) ? { value: shift, label: `${bid}`, active: shift === now } : null;
+            });
+          },
+        },
+        {
+          key: 'bomb',
+          label: 'Bombe',
+          icon: 'bomb',
+          when: (c, data) => c.options.specialCards || bombPlayed(data),
+        },
+      ],
     },
   ],
 
@@ -89,31 +143,45 @@ export default {
       return { errors, warnings, info: `Summe der Ansagen: ${sum(data.bids)} von ${r} Stichen` };
     }
     const total = sum(data.tricks);
-    const diff = r - total;
+    const target = bombPlayed(data) ? r - 1 : r;
+    const diff = target - total;
     const errors = [];
+    const warnings = [];
+    let info = `Stiche: ${total} von ${target}`;
     if (!inRange(data.tricks, r)) errors.push(`Stiche müssen zwischen 0 und ${r} liegen.`);
-    if (diff > 0) errors.push(`Es ${diff === 1 ? 'fehlt' : 'fehlen'} noch ${plural(diff, 'Stich', 'Stiche')}.`);
+    if (diff > 0) {
+      const missing = `Es ${diff === 1 ? 'fehlt' : 'fehlen'} noch ${plural(diff, 'Stich', 'Stiche')}.`;
+      if (bombPlayed(data) && diff === 1) { // selten, aber möglich: Dann nicht sperren, sondern nachfragen
+        info += `. ${missing}`;
+        warnings.push({ onNext: true, text: 'Es fehlt 1 Stich. Das stimmt nur, wenn die Bombe zweimal gespielt wurde.' });
+      } else {
+        errors.push(missing);
+      }
+    }
     if (diff < 0) errors.push(`${plural(-diff, 'Stich', 'Stiche')} zu viel.`);
-    return { errors, warnings: [], info: `Stiche: ${total} von ${r}` };
+    if (changedBids(data, r) > 1) {
+      warnings.push({ text: 'Mehrere Ansagen sind geändert. Das stimmt nur, wenn die Wolke mehrmals gespielt wurde.' });
+    }
+    return { errors, warnings, info };
   },
 
-  scoreRound(data) {
-    return data.bids.map((bid, i) => roundScore(bid, data.tricks[i]));
+  scoreRound(data, ctx) {
+    return data.bids.map((_, i) => roundScore(finalBid(data, i, ctx.round), data.tricks[i]));
   },
 
   isGameOver({ roundsPlayed, numPlayers }) {
     return roundsPlayed >= roundCount(numPlayers);
   },
 
-  summary(data, i) {
-    return `${data.bids[i]} | ${data.tricks[i]}`;
+  summary(data, i, ctx) {
+    return `${finalBid(data, i, ctx.round)} | ${data.tricks[i]}`;
   },
   summaryHint: 'Links: Ansage | Stiche',
 
   /** Kartenfarbe: Ansage getroffen oder daneben (erst sinnvoll, wenn die Stiche feststehen). */
-  tone(stepId, data, i) {
+  tone(stepId, data, i, ctx) {
     if (stepId !== 'tricks') return '';
-    return data.bids[i] === data.tricks[i] ? 'hit' : 'miss';
+    return finalBid(data, i, ctx.round) === data.tricks[i] ? 'hit' : 'miss';
   },
 
   /** Hinweis auf dem Startbildschirm (blockiert nicht). */
@@ -121,10 +189,12 @@ export default {
     return numPlayers > MAX_OFFICIAL_PLAYERS ? 'Mehr als 6 Spieler ist eine Hausregel' : '';
   },
 
-  /** Kleine Zusatzinfo unter dem Namen während der Eingabe. */
-  playerNote(stepId, data, i) {
-    if (stepId !== 'tricks') return '';
-    const pts = roundScore(data.bids[i], data.tricks[i]);
-    return `Ansage ${data.bids[i]} · ${pts > 0 ? '+' : pts < 0 ? '−' : ''}${Math.abs(pts)}`;
+  /** Kleine Zusatzinfo unter dem Namen während der Eingabe, nach der Wolke mit alter und neuer Ansage. */
+  playerNote(stepId, data, i, ctx) {
+    const bid = finalBid(data, i, ctx.round);
+    const changed = bid !== data.bids[i];
+    if (stepId !== 'tricks') return changed ? `nach der Wolke ${bid}` : ''; // noch einmal zurück zu den Ansagen
+    const pts = roundScore(bid, data.tricks[i]);
+    return `Ansage ${changed ? `${data.bids[i]}\u00a0→\u00a0` : ''}${bid} · ${pts > 0 ? '+' : pts < 0 ? '−' : ''}${Math.abs(pts)}`;
   },
 };

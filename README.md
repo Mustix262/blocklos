@@ -36,6 +36,11 @@ legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen s
 - Ansage getroffen: 20 + 10 pro Stich; daneben: −10 pro Stich Abweichung
 - Die Runde lässt sich nur abschließen, wenn die Summe der Stiche der Rundenzahl entspricht
 - Optional (Einstellungen oben rechts, standardmäßig aus): Summe der Ansagen darf nicht der Rundenzahl entsprechen – der letzte Ansager bekommt eine Warnung
+- Optional (ebenfalls standardmäßig aus): **Sonderkarten Wolke und Bombe** der Jubiläumsausgaben. Bei den Stichen stehen dann
+  zwei Knöpfe; was benutzt wurde, zeigt auch die Tabelle mit einem kleinen Symbol
+  - *Wolke*: ändert die Ansage des Spielers, der den Stich mit der Wolke gewonnen hat, um eins nach oben oder unten
+    (nie unter 0 oder über die Rundenzahl). Gewertet wird die neue Ansage
+  - *Bombe*: Ein Stich zählt für niemanden, die Summe der Stiche muss also um eins kleiner sein als die Rundenzahl
 - Höchste Punktzahl gewinnt
 
 ### Punkteblock für Skyjo

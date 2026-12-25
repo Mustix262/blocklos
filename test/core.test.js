@@ -30,6 +30,6 @@ test('Kern: Spielerzahl wird gegen min/max geprüft', () => {
 });
 
 test('Kern: Regel-Schalter nutzen Standardwerte', () => {
-  assert.deepEqual(gameOptions(wizard, undefined), { sumRule: false });
-  assert.deepEqual(gameOptions(wizard, { sumRule: true }), { sumRule: true });
+  assert.deepEqual(gameOptions(wizard, undefined), { sumRule: false, specialCards: false });
+  assert.deepEqual(gameOptions(wizard, { sumRule: true }), { sumRule: true, specialCards: false });
 });

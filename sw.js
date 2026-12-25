@@ -3,7 +3,7 @@
  * Bei JEDER Änderung an der App VERSION erhöhen (sonst kommt sie auf den Handys nicht an)
  * und neue Dateien in FILES eintragen (test/offline.test.js prüft, ob eine fehlt).
  */
-const VERSION = 'blocklos-v9';
+const VERSION = 'blocklos-v10';
 const FILES = [
   './',
   './index.html',

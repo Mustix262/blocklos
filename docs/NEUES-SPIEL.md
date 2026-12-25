@@ -34,7 +34,7 @@ des Originals. Hinweise in eigenen Worten schreiben, nicht aus der Anleitung.
 | `winner` | `'highest'` \| `'lowest'` | Gewinnregel |
 | `options` | Array | optionale Regel-Schalter: `{ id, label, description, default: false }` |
 | `steps` | Array | Eingabeschritte pro Runde (siehe unten) |
-| `validate(stepId, data, ctx)` | Funktion | Prüfung der Eingabe → `{ errors: [], warnings: [{ player?, text }], info: '' }`. Fehler sperren das Weitergehen, Warnungen fragen nach |
+| `validate(stepId, data, ctx)` | Funktion | Prüfung der Eingabe → `{ errors: [], warnings: [{ player?, text, onNext? }], info: '' }`. Fehler sperren das Weitergehen, Warnungen fragen nach. `onNext: true` = nicht schon während der Eingabe anzeigen, erst beim Weitertippen fragen |
 | `scoreRound(data, ctx)` | Funktion | Punkte der Runde → Array, ein Wert je Spieler |
 | `isGameOver({ roundsPlayed, numPlayers, totals, options })` | Funktion | `true`, wenn das Spiel nach dieser Runde vorbei ist |
 | `totalRounds(numPlayers)` | Funktion | feste Rundenzahl oder `null` (offen) |
@@ -71,11 +71,32 @@ steps: [
       // genau einen Spieler auswählen (Wert = Spieler-Index oder null)
       { key: 'gewinner', type: 'player', label: 'Wer hat gewonnen?' },
     ],
+    extras: [ /* optional, siehe unten */ ],
   },
 ],
 ```
 
 Die Eingaben einer Runde landen in `data`, z. B. `{ punkte: [5, 0, 12], gewinner: 2 }`.
+
+### Zusatz-Knöpfe (`extras`, freiwillig)
+
+Für etwas, das nur selten vorkommt, z. B. Sonderkarten. Neben der Überschrift des Schritts erscheint je Eintrag ein Knopf;
+wurde er in der Runde benutzt, ist er farbig. Mehr als zwei passen auf schmalen Handys nicht nebeneinander. Beispiele in
+`games/wizard.js`:
+
+- **Mit `choices`** („Wolke“) betrifft der Zusatz einzelne Spieler: Der Knopf öffnet eine Liste mit allen Spielern und
+  wenigen Auswahlfeldern. In `data` steht eine Zahl je Spieler, 0 = nichts Besonderes.
+- **Ohne `choices`** („Bombe“) betrifft er die ganze Runde: Der Knopf schaltet nur an und aus. In `data` steht 1 oder 0.
+
+| Feld | Bedeutung |
+|------|-----------|
+| `key` | Name in `data` (nur Kleinbuchstaben, darf sonst nirgends vorkommen). Der Eintrag entsteht erst, wenn der Knopf benutzt wird – `scoreRound` und Co. müssen auch ohne ihn rechnen (alte Spielstände!) |
+| `label`, `icon` | Aufschrift und Symbol (`i-<icon>` in `index.html`). Das Symbol steht auch in der Tabelle: beim Spieler oder, ohne `choices`, unter der Rundenzahl |
+| `when(ctx, data)` | Funktion: Knopf anzeigen? Meist hängt das an einem Schalter aus `options`. Für Runden, in denen der Zusatz schon benutzt wurde, immer `true` – sonst lassen sie sich nicht mehr berichtigen |
+| `choices(data, i, ctx)` | Funktion: Auswahlfelder für Spieler `i` als `[{ value, label, active }]`, `null` lässt den Platz frei |
+| `hint` | kurze Erklärung in der Liste (nur mit `choices`) |
+
+Ändert ein Zusatz, was einzugeben ist, kann der `hint` des Schritts das sagen: Er darf eine Funktion `(ctx, data)` sein.
 
 ### Kontext `ctx`
 

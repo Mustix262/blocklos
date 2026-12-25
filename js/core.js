@@ -51,6 +51,8 @@ export function checkGameModule(game) {
       problems.push('Regel-Schalter braucht id, label und default (boolean)');
     }
   }
+  const keys = (game.steps || []).flatMap((s) => [s.fields, s.extras].flatMap((list) => (Array.isArray(list) ? list : [])))
+    .map((f) => f && f.key);
   for (const step of game.steps || []) {
     if (typeof step.id !== 'string' || !Array.isArray(step.fields) || step.fields.length === 0) {
       problems.push('Jeder Schritt braucht id und fields');
@@ -64,13 +66,25 @@ export function checkGameModule(game) {
         problems.push(`Feld ${f.key}: quick muss eine Liste ganzer Zahlen sein`);
       }
     }
+    if (step.extras !== undefined && !(Array.isArray(step.extras) && step.extras.every((x) => validExtra(x, keys)))) {
+      problems.push(`Schritt ${step.id}: extras brauchen einen eigenen key, label, icon (Kleinbuchstaben) und when, mit choices auch hint`);
+    }
   }
   return problems;
 }
 
-/** Wert oder Funktion(ctx) auflösen – Module dürfen Texte/Grenzen dynamisch angeben. */
-export function resolve(value, ctx) {
-  return typeof value === 'function' ? value(ctx) : value;
+function validExtra(extra, keys) {
+  if (extra === null || typeof extra !== 'object') return false;
+  const { key, label, icon, hint, when, choices } = extra;
+  const text = (v) => typeof v === 'string' && v !== '';
+  return [key, label, icon].every(text) && /^[a-z]+$/.test(key + icon) && typeof when === 'function'
+    && keys.filter((k) => k === key).length === 1
+    && (choices === undefined || (typeof choices === 'function' && text(hint)));
+}
+
+/** Wert oder Funktion(ctx, data) auflösen – Module dürfen Texte/Grenzen dynamisch angeben. */
+export function resolve(value, ctx, data) {
+  return typeof value === 'function' ? value(ctx, data) : value;
 }
 
 /** Wer gibt / beginnt in Runde r (1-basiert)? Spieler 1 in Runde 1, dann reihum. */
@@ -128,6 +142,37 @@ export function emptyEntry(game, ctx) {
     }
   }
   return data;
+}
+
+/*
+ * Zusatz-Knöpfe eines Schritts (step.extras), z. B. für Sonderkarten. Es gibt zwei Arten:
+ *   mit choices  – Auswahl je Spieler, data[key] ist eine Liste
+ *   ohne choices – an/aus für die ganze Runde, data[key] ist 1 oder 0
+ * Der Eintrag in data entsteht erst, wenn der Knopf benutzt wird: Runden ohne Zusatz bleiben unverändert.
+ */
+
+/** Zusatz für die ganze Runde an- oder ausschalten. */
+export function toggleExtra(extra, data) {
+  data[extra.key] = data[extra.key] === 1 ? 0 : 1;
+}
+
+/** Auswahl für Spieler i eintragen. false = Wert steht nicht zur Wahl. */
+export function setExtra(extra, data, i, value, ctx) {
+  if (!extra.choices(data, i, ctx).some((o) => o && o.value === value)) return false;
+  const old = Array.isArray(data[extra.key]) ? data[extra.key] : [];
+  data[extra.key] = Array.from({ length: ctx.numPlayers }, (_, k) => (k === i ? value : old[k] ?? 0));
+  return true;
+}
+
+/** Was Spieler i im Zusatz gewählt hat; 0 = nichts Besonderes. */
+export function extraValue(extra, data, i, ctx) {
+  const chosen = extra.choices(data, i, ctx).find((o) => o && o.active);
+  return chosen ? chosen.value : 0;
+}
+
+/** Kommt der Zusatz in dieser Runde vor? */
+export function extraUsed(extra, data, ctx) {
+  return extra.choices ? ctx.order.some((i) => extraValue(extra, data, i, ctx) !== 0) : data[extra.key] === 1;
 }
 
 /** Punkte und Zwischenstände aller abgeschlossenen Runden. */
