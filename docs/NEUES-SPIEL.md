@@ -32,12 +32,12 @@ des Originals. Hinweise in eigenen Worten schreiben, nicht aus der Anleitung.
 | `minPlayers`, `maxPlayers` | number | erlaubte Spielerzahl |
 | `rotationLabel` | string | Bezeichnung der rotierenden Rolle, z. B. `'Geber'` oder `'Startspieler'` |
 | `winner` | `'highest'` \| `'lowest'` | Gewinnregel |
-| `options` | Array | optionale Regel-Schalter: `{ id, label, description, default: false }` |
+| `options` | Array | optionale Einstellungen: Schalter `{ id, label, description, default: false }` oder Zahlen `{ id, type: 'number', label, description, default: 9, min: 0, max: 20 }`. `when(options)` blendet eine Einstellung aus, solange sie keine Rolle spielt; `description` darf auch eine Funktion `(options, numPlayers)` sein |
 | `steps` | Array | Eingabeschritte pro Runde (siehe unten) |
 | `validate(stepId, data, ctx)` | Funktion | Prüfung der Eingabe → `{ errors: [], warnings: [{ player?, text, onNext? }], info: '' }`. Fehler sperren das Weitergehen, Warnungen fragen nach. `onNext: true` = nicht schon während der Eingabe anzeigen, erst beim Weitertippen fragen |
 | `scoreRound(data, ctx)` | Funktion | Punkte der Runde → Array, ein Wert je Spieler |
 | `isGameOver({ roundsPlayed, numPlayers, totals, options })` | Funktion | `true`, wenn das Spiel nach dieser Runde vorbei ist |
-| `totalRounds(numPlayers)` | Funktion | feste Rundenzahl oder `null` (offen) |
+| `totalRounds(numPlayers, options)` | Funktion | feste Rundenzahl oder `null` (offen) |
 | `summary(data, i, ctx)` | Funktion | kurzer Zusatz in der Tabellenzelle von Spieler `i`, z. B. `2 \| 1` (`''` = keiner; Rundenpunkte und Gesamtstand zeigt der Kern) |
 | `summaryHint` | string | Erklärung zu `summary` unter der Tabelle (`''` = keine) |
 | `playerNote(stepId, data, i, ctx)` | Funktion | kleiner Hinweis unter dem Namen während der Eingabe (`''` = keiner) |
@@ -102,7 +102,7 @@ wurde er in der Runde benutzt, ist er farbig. Mehr als zwei passen auf schmalen 
 
 `{ round, numPlayers, players, options, dealer, order }` – `round` beginnt bei 1, `dealer` ist der Index
 des Gebers (rotiert jede Runde), `order` die Eingabe-Reihenfolge (links vom Geber beginnend, Geber zuletzt),
-`options` die Regel-Schalter mit aktuellen Werten.
+`options` die Einstellungen mit aktuellen Werten.
 
 ## Vorlage
 

@@ -688,10 +688,14 @@ dialog .btn:not(.primary) { background: var(--sheet-2); color: var(--ink); }
 dialog :focus-visible { outline-color: var(--ink); }
 
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: var(--tap); padding: var(--sp-2) 0; cursor: pointer; }
-.switch-row strong { font-weight: 700; }
-.switch-row small { display: block; margin-top: 2px; font-size: var(--fs-sm); }
+.switch-row strong, #settings-body strong { font-weight: 700; }
+.switch-row small, #settings-body small { display: block; margin-top: 2px; font-size: var(--fs-sm); }
 #settings-body { margin-bottom: var(--sp-4); }
 #settings-body small { color: var(--ink-soft); }
+/* Zahl mit Minus und Plus: unter dem Text, daneben wird es auf schmalen Handys zu eng */
+#settings-body .entry-row { flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-2) 0; }
+#settings-body .who { flex: 1 0 100%; }
+#settings-body .num { height: var(--tap); border: 0; background: var(--sheet-2); color: var(--ink); font-size: 1.6875rem; }
 
 /* Zusatz je Spieler, z. B. neue Ansage nach einer Sonderkarte: Name links, Auswahl in Spalten rechts */
 .extra-list { margin: 0 0 var(--sp-4); padding: 0; list-style: none; }

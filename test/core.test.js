@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dealerIndex, inputOrder, ranking, winners, checkPlayerCount, gameOptions } from '../js/core.js';
+import { checkGameModule, dealerIndex, inputOrder, ranking, winners, checkPlayerCount, gameOptions } from '../js/core.js';
 import wizard from '../games/wizard.js';
 
 test('Kern: Geber rotiert jede Runde', () => {
@@ -29,7 +29,20 @@ test('Kern: Spielerzahl wird gegen min/max geprüft', () => {
   assert.notEqual(checkPlayerCount(wizard, 13), '');
 });
 
-test('Kern: Regel-Schalter nutzen Standardwerte', () => {
-  assert.deepEqual(gameOptions(wizard, undefined), { sumRule: false, specialCards: false });
-  assert.deepEqual(gameOptions(wizard, { sumRule: true }), { sumRule: true, specialCards: false });
+test('Kern: Einstellungen nutzen Standardwerte, auch für Unbrauchbares', () => {
+  const standard = { sumRule: false, specialCards: false, extraCards: 9 };
+  assert.deepEqual(gameOptions(wizard, undefined), standard);
+  assert.deepEqual(gameOptions(wizard, { sumRule: true }), { ...standard, sumRule: true });
+  assert.deepEqual(gameOptions(wizard, { extraCards: 6 }), { ...standard, extraCards: 6 });
+  assert.deepEqual(gameOptions(wizard, { extraCards: 0 }), { ...standard, extraCards: 0 });
+  for (const broken of [-1, 21, 2.5, '6', true, null, NaN]) assert.deepEqual(gameOptions(wizard, { extraCards: broken }), standard);
+  assert.deepEqual(gameOptions(wizard, { sumRule: 1, specialCards: 'ja' }), standard);
+});
+
+test('Kern: Einstellungen werden geprüft (Schalter und Zahlen)', () => {
+  const withOption = (change) => checkGameModule({ ...wizard, options: [{ ...wizard.options.find((o) => o.type === 'number'), ...change }] });
+  assert.deepEqual(withOption({}), []);
+  for (const change of [{ default: 21 }, { default: true }, { min: undefined }, { max: '9' }, { label: 5 }, { when: true }, { type: undefined }]) {
+    assert.ok(withOption(change).length > 0, JSON.stringify(change));
+  }
 });

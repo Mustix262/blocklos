@@ -29,8 +29,8 @@ legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen s
 
 ### Punkteblock für Wizard
 
-- 3–12 Spieler, Rundenzahl = abgerundet(60 / Spielerzahl) (3 → 20, 4 → 15, 5 → 12, 6 → 10, 7 → 8, 10 → 6, 12 → 5);
-  in Runde n hat jeder n Karten
+- 3–12 Spieler; gespielt wird, so lange die Karten reichen: Rundenzahl = abgerundet(Karten / Spielerzahl), mit 60 Karten
+  also 3 → 20, 4 → 15, 5 → 12, 6 → 10, 7 → 8, 10 → 6, 12 → 5. In Runde n hat jeder n Karten
 - Ab 7 Spielern erscheint der Hinweis „Mehr als 6 Spieler ist eine Hausregel“ (das Spiel startet trotzdem)
 - Pro Runde erst die Ansagen, dann die tatsächlichen Stiche
 - Ansage getroffen: 20 + 10 pro Stich; daneben: −10 pro Stich Abweichung
@@ -41,6 +41,9 @@ legst du in der App eigene Spielmodi an. Weitere fest eingebaute Spiele lassen s
   - *Wolke*: ändert die Ansage des Spielers, der den Stich mit der Wolke gewonnen hat, um eins nach oben oder unten
     (nie unter 0 oder über die Rundenzahl). Gewertet wird die neue Ansage
   - *Bombe*: Ein Stich zählt für niemanden, die Summe der Stiche muss also um eins kleiner sein als die Rundenzahl
+  - *Mehr Runden*: Mit Sonderkarten ist der Stapel größer und reicht länger. Voreingestellt sind die 9 Sonderkarten der
+    Ausgabe zum 30. Geburtstag, zusammen 69 Karten (3 → 23, 4 → 17, 5 → 13, 6 → 11). Wie viele es sind, lässt sich unter
+    „Sonderkarten im Stapel“ ändern; bei 0 bleibt es bei der normalen Rundenzahl, so steht es auch in der Anleitung
 - Höchste Punktzahl gewinnt
 
 ### Punkteblock für Skyjo

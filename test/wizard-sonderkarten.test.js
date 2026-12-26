@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import wizard, { finalBid } from '../games/wizard.js';
 import {
-  checkGameModule, emptyEntry, extraUsed, extraValue, makeContext, resolve, scoreRounds, setExtra, toggleExtra,
+  checkGameModule, emptyEntry, extraUsed, extraValue, gameOptions, gameOver, makeContext, resolve, scoreRounds, setExtra, toggleExtra,
 } from '../js/core.js';
 import { migrateState } from '../js/storage.js';
 
@@ -178,6 +178,38 @@ test('Sonderkarten: ein laufendes Spiel von früher funktioniert weiter', () => 
   assert.equal(setExtra(cloud, old.entry.data, 3, 1, c), true);
   toggleExtra(bomb, old.entry.data);
   assert.deepEqual(old.entry.data, { bids: [1, 0, 1, 0], tricks: [0, 0, 0, 0], cloud: [0, 0, 0, 1], bomb: 1 });
+});
+
+test('Mehr Karten, mehr Runden: gespielt wird, so weit die Karten reichen', () => {
+  const special = gameOptions(wizard, { specialCards: true });
+  const rounds = (options) => [3, 4, 5, 6, 7, 8, 12].map((n) => wizard.totalRounds(n, options));
+  assert.deepEqual(rounds(special), [23, 17, 13, 11, 9, 8, 5]); // 69 Karten
+  assert.deepEqual(rounds({ ...special, extraCards: 6 }), [22, 16, 13, 11, 9, 8, 5]); // ältere Ausgabe: 66 Karten
+  const normal = [20, 15, 12, 10, 8, 7, 5];
+  assert.deepEqual(rounds({ ...special, extraCards: 0 }), normal);
+  assert.deepEqual(rounds(gameOptions(wizard, {})), normal); // ohne Sonderkarten zählt die Zahl nicht mit
+  assert.deepEqual(rounds(undefined), normal);
+  for (const [n, count] of [[3, 23], [4, 17], [5, 13], [6, 11]]) assert.ok(n * count <= 69 && n * (count + 1) > 69, `${n} Spieler`);
+});
+
+test('Mehr Karten, mehr Runden: Das Spiel endet erst nach der letzten möglichen Runde', () => {
+  const six = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const played = (count) => Array.from({ length: count }, (_, k) => ({ bids: [k + 1, 0, 0, 0, 0, 0], tricks: [k + 1, 0, 0, 0, 0, 0] }));
+  assert.equal(gameOver(wizard, six, played(10), { specialCards: true }), false);
+  assert.equal(gameOver(wizard, six, played(11), { specialCards: true }), true);
+  assert.equal(gameOver(wizard, six, played(10), { specialCards: true, extraCards: 0 }), true);
+  assert.equal(gameOver(wizard, six, played(10), {}), true);
+  assert.deepEqual(wizard.validate('tricks', played(11)[10], makeContext(wizard, six, { specialCards: true }, 11)).errors, []);
+});
+
+test('Sonderkarten im Stapel: nur mit Sonderkarten zu sehen, der Text rechnet mit', () => {
+  const option = wizard.options.find((o) => o.id === 'extraCards');
+  const o = gameOptions(wizard, { specialCards: true });
+  assert.equal(option.when(gameOptions(wizard, {})), false);
+  assert.equal(option.when(o), true);
+  assert.match(option.description(o, 6), /69 Karten reichen bei 6 Spielern für 11 Runden/);
+  assert.match(option.description({ ...o, extraCards: 0 }, 6), /60 Karten reichen bei 6 Spielern für 10 Runden/);
+  for (const n of [1, 2, 13]) assert.doesNotMatch(option.description(o, n), /\d/); // Spielerzahl passt noch nicht
 });
 
 test('Zusatz-Knöpfe: Schnittstelle wird geprüft, die Symbole gibt es in index.html', () => {

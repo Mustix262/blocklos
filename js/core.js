@@ -11,7 +11,7 @@ export const GAME_INTERFACE = {
   maxPlayers: 'number',
   rotationLabel: 'string',
   winner: 'string', // 'highest' oder 'lowest'
-  options: 'object', // Array optionaler Regel-Schalter
+  options: 'object', // Array optionaler Einstellungen: Schalter oder Zahlen
   steps: 'object', // Array der Eingabeschritte pro Runde
   validate: 'function',
   scoreRound: 'function',
@@ -47,8 +47,9 @@ export function checkGameModule(game) {
     problems.push('minPlayers/maxPlayers ungültig');
   }
   for (const opt of game.options || []) {
-    if (typeof opt.id !== 'string' || typeof opt.label !== 'string' || typeof opt.default !== 'boolean') {
-      problems.push('Regel-Schalter braucht id, label und default (boolean)');
+    if (typeof opt.id !== 'string' || typeof opt.label !== 'string' || !validOption(opt, opt.default)
+      || !['undefined', 'function'].includes(typeof opt.when)) {
+      problems.push('Einstellung braucht id, label und default (true/false, bei type "number" eine Zahl von min bis max)');
     }
   }
   const keys = (game.steps || []).flatMap((s) => [s.fields, s.extras].flatMap((list) => (Array.isArray(list) ? list : [])))
@@ -110,11 +111,17 @@ export function checkPlayerCount(game, count) {
   return '';
 }
 
-/** Gespeicherte Regel-Schalter mit den Standardwerten des Spiels zusammenführen. */
+/** Passt der Wert zu dieser Einstellung (Schalter oder Zahl)? */
+function validOption(opt, value) {
+  if (opt.type === 'number') return [value, opt.min, opt.max].every(Number.isInteger) && value >= opt.min && value <= opt.max;
+  return typeof value === 'boolean';
+}
+
+/** Gespeicherte Einstellungen mit den Standardwerten des Spiels zusammenführen. */
 export function gameOptions(game, stored) {
   const result = {};
   for (const opt of game.options) {
-    result[opt.id] = stored && typeof stored[opt.id] === 'boolean' ? stored[opt.id] : opt.default;
+    result[opt.id] = stored && validOption(opt, stored[opt.id]) ? stored[opt.id] : opt.default;
   }
   return result;
 }

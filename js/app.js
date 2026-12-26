@@ -112,7 +112,7 @@ function defaultState(prev) {
     phase: 'setup', // setup | play | end
     gameId: prev ? prev.gameId : games[0].id,
     players: prev ? prev.players.slice() : ['', '', ''],
-    options: prev ? prev.options : {}, // { [gameId]: { [optionId]: bool } }
+    options: prev ? prev.options : {}, // { [gameId]: { [optionId]: true/false oder Zahl } }
     rounds: [], // [data, data, …] – Eingaben je abgeschlossener Runde
     entry: null, // { step: Index, data }
     customConfig: null, // Kopie der Einstellungen eines eigenen Spiels für das laufende Spiel
@@ -168,6 +168,8 @@ function game() {
 const roundNo = () => state.rounds.length + 1;
 const opts = () => state.options[state.gameId];
 const ctx = (round = roundNo()) => core.makeContext(game(), state.players, opts(), round);
+/** Feste Rundenzahl mit den aktuellen Einstellungen oder null (offen). */
+const totalRounds = () => game().totalRounds(state.players.length, core.gameOptions(game(), opts()));
 
 function newEntry() {
   return { step: 0, data: core.emptyEntry(game(), ctx()) };
@@ -338,7 +340,7 @@ function updateSetupState() {
   const btn = document.getElementById('start-btn');
   if (status) {
     const count = state.players.length;
-    const total = problem ? null : game().totalRounds(count);
+    const total = problem ? null : totalRounds();
     status.textContent = problem || plural(count, 'Spieler', 'Spieler') + (total ? `, ${plural(total, 'Runde', 'Runden')}` : '');
   }
   if (btn) btn.disabled = !!problem;
@@ -368,7 +370,7 @@ function counterRow({ tag = 'li', head, labelId, attrs, value, min, max, big = 0
   const step = (delta, extra = '') => {
     const size = Math.abs(delta);
     const off = value + delta < min || value + delta > max;
-    return `<button class="step ${extra}" ${attrs} data-delta="${delta}" ${off ? 'disabled' : ''}
+    return `<button type="button" class="step ${extra}" ${attrs} data-delta="${delta}" ${off ? 'disabled' : ''}
       aria-label="${size} ${delta < 0 ? 'weniger' : 'mehr'}, jetzt ${value}">${delta < 0 ? '−' : '+'}${wide ? size : ''}</button>`;
   };
   const group = (content, extra = '') => `<div class="stepper ${extra}" role="group" aria-labelledby="${labelId}">${content}</div>`;
@@ -459,8 +461,8 @@ function renderTable() {
   const g = game();
   const computed = core.scoreRounds(g, state.players, state.rounds, opts());
   const current = state.phase === 'play' ? roundNo() : 0;
-  const fixed = g.totalRounds(state.players.length);
-  const rowsCount = fixed || state.rounds.length + (state.phase === 'play' ? 1 : 0);
+  // Nach dem Spiel nur die gespielten Runden: Die Einstellungen können sich seitdem geändert haben.
+  const rowsCount = current ? Math.max(totalRounds() || 0, current) : state.rounds.length;
   const lastStep = g.steps[g.steps.length - 1].id; // dort stehen alle Eingaben der Runde fest
   const extras = g.steps.flatMap((s) => s.extras || []);
   const shown = new Set(); // Zusätze, die in der Tabelle vorkommen: Ihr Symbol wird darunter erklärt
@@ -515,7 +517,7 @@ function renderPlay() {
   const g = game();
   if (!state.entry) state.entry = newEntry();
   const c = ctx();
-  const total = g.totalRounds(c.numPlayers);
+  const total = totalRounds();
   mount(app, `
     <header class="head">
       ${topbar(`Runde ${c.round}${total ? ` <span class="of">von ${total}</span>` : ''}`,
@@ -554,15 +556,41 @@ function renderEnd() {
     ${renderActions()}`);
 }
 
-function renderSettings() {
-  const g = game();
-  const o = core.gameOptions(g, opts());
-  pendingTexts = [];
-  mount(settingsBody, g.options.map((opt, idx) => `
+/** Eine Einstellung: Schalter oder Zahl. Leer, solange sie keine Rolle spielt (when). */
+function settingRow(opt, idx) {
+  const o = core.gameOptions(game(), opts());
+  if (opt.when && !opt.when(o)) return '';
+  const text = `<strong id="opt-${idx}">${t(opt.label)}</strong>${opt.description
+    ? `<small>${t(core.resolve(opt.description, o, state.players.length))}</small>` : ''}`;
+  if (opt.type === 'number') {
+    return counterRow({
+      tag: 'div', head: text, labelId: `opt-${idx}`, attrs: `data-option-index="${idx}"`, value: o[opt.id], min: opt.min, max: opt.max,
+    });
+  }
+  return `
     <label class="switch-row">
-      <span><strong>${t(opt.label)}</strong>${opt.description ? `<small>${t(opt.description)}</small>` : ''}</span>
+      <span>${text}</span>
       <input type="checkbox" class="switch" data-option-index="${idx}" ${o[opt.id] ? 'checked' : ''}>
-    </label>`).join(''));
+    </label>`;
+}
+
+function renderSettings() {
+  pendingTexts = [];
+  mount(settingsBody, game().options.map((opt, idx) => `<div>${settingRow(opt, idx)}</div>`).join(''));
+}
+
+/** Einstellung ändern. Neu gezeichnet werden nur die Zeilen mit Zahlen, sonst ruckelt der angetippte Schalter. */
+function changeOption(idx, change) {
+  const opt = game().options[idx];
+  if (!opt) return;
+  const o = core.gameOptions(game(), opts());
+  state.options[state.gameId] = core.gameOptions(game(), { ...o, [opt.id]: change(o[opt.id]) });
+  render();
+  game().options.forEach((other, i) => {
+    if (other.type !== 'number') return;
+    pendingTexts = [];
+    mount(settingsBody.children[i], settingRow(other, i));
+  });
 }
 
 /* ---------- Rückfragen im Aussehen der App (statt confirm) ---------- */
@@ -1028,11 +1056,21 @@ app.addEventListener('keydown', (ev) => {
   if (next) next.focus(); else ev.target.blur();
 });
 
-settingsBody.addEventListener('change', (ev) => {
-  const opt = game().options[Number(ev.target.dataset.optionIndex)];
-  if (!opt) return;
-  state.options[state.gameId] = { ...core.gameOptions(game(), opts()), [opt.id]: ev.target.checked };
+settingsBody.addEventListener('change', (ev) => changeOption(Number(ev.target.dataset.optionIndex), () => ev.target.checked));
+settingsBody.addEventListener('click', (ev) => {
+  const btn = ev.target.closest('.step');
+  if (!btn || btn.disabled) return;
+  const { optionIndex, delta } = btn.dataset;
+  changeOption(Number(optionIndex), (value) => value + Number(delta));
+  settingsBody.querySelector(`[data-option-index="${optionIndex}"][data-delta="${delta}"]`).focus({ preventScroll: true });
+});
+// Kann eine kleinere Zahl das laufende Spiel beenden, dann erst beim Schließen – nicht schon beim Tippen.
+settingsDialog.addEventListener('close', () => {
+  if (state.phase !== 'play' || !state.rounds.length || !core.gameOver(game(), state.players, state.rounds, opts())) return;
+  state.phase = 'end';
+  state.entry = null;
   render();
+  toTop();
 });
 
 // Start: Falls ein gespeicherter Stand trotz Prüfung nicht darstellbar ist, nicht abstürzen. Erst wird

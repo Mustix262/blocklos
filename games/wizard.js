@@ -1,6 +1,6 @@
 /*
  * Spielmodul: Wizard (Amigo)
- * 3–6 Spieler (7–12 als Hausregel), abgerundet(60 / Spielerzahl) Runden,
+ * 3–6 Spieler (7–12 als Hausregel), so viele Runden, wie die Karten reichen,
  * in Runde n hat jeder n Karten.
  */
 
@@ -10,12 +10,17 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
 export const MAX_OFFICIAL_PLAYERS = 6;
 
-/** Rundenzahl = abgerundet(60 / Spielerzahl) (3→20, 4→15, 6→10, 7→8, 10→6, 12→5). */
-export function roundCount(numPlayers) {
+const CARDS = 60;
+
+/** Karten im Stapel: mit den Sonderkarten der Jubiläumsausgaben sind es mehr. */
+const cardCount = (options) => CARDS + (options && options.specialCards ? options.extraCards : 0);
+
+/** Rundenzahl = abgerundet(Karten / Spielerzahl). 60 Karten: 3→20, 4→15, 5→12, 6→10; 69 Karten: 3→23, 4→17, 5→13, 6→11. */
+export function roundCount(numPlayers, cards = CARDS) {
   if (!Number.isInteger(numPlayers) || numPlayers < MIN_PLAYERS || numPlayers > MAX_PLAYERS) {
     throw new RangeError(`Wizard: Spielerzahl muss zwischen ${MIN_PLAYERS} und ${MAX_PLAYERS} liegen`);
   }
-  return Math.floor(60 / numPlayers);
+  return Math.floor(cards / numPlayers);
 }
 
 /** Ansage getroffen = 20 + 10 pro Stich; daneben = −10 pro Stich Abweichung. */
@@ -84,9 +89,22 @@ export default {
       description: 'Zwei Knöpfe bei den Stichen: „Wolke“ ändert eine Ansage um eins, mit „Bombe“ zählt ein Stich für niemanden.',
       default: false,
     },
+    {
+      id: 'extraCards',
+      type: 'number',
+      label: 'Sonderkarten im Stapel',
+      description: (options, numPlayers) => 'Alle zählen, nicht nur Wolke und Bombe. '
+        + (numPlayers >= MIN_PLAYERS && numPlayers <= MAX_PLAYERS
+          ? `${cardCount(options)} Karten reichen bei ${numPlayers} Spielern für ${roundCount(numPlayers, cardCount(options))} Runden.`
+          : 'Mehr Karten reichen für mehr Runden.'),
+      default: 9, // so viele liegen der Jubiläumsausgabe zum 30. Geburtstag bei
+      min: 0, // 0 = normale Rundenzahl, so steht es auch mit Sonderkarten in der Anleitung
+      max: 20,
+      when: (options) => options.specialCards,
+    },
   ],
 
-  totalRounds: (numPlayers) => roundCount(numPlayers),
+  totalRounds: (numPlayers, options) => roundCount(numPlayers, cardCount(options)),
 
   steps: [
     {
@@ -169,8 +187,8 @@ export default {
     return data.bids.map((_, i) => roundScore(finalBid(data, i, ctx.round), data.tricks[i]));
   },
 
-  isGameOver({ roundsPlayed, numPlayers }) {
-    return roundsPlayed >= roundCount(numPlayers);
+  isGameOver({ roundsPlayed, numPlayers, options }) {
+    return roundsPlayed >= roundCount(numPlayers, cardCount(options));
   },
 
   summary(data, i, ctx) {
