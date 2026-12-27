@@ -1,10 +1,11 @@
 /*
  * Spielmodul: Wizard (Amigo)
- * 3–6 Spieler (7–12 als Hausregel), so viele Runden, wie die Karten reichen,
+ * 3–6 Spieler (7–12 als Hausregel), Rundenzahl = Karten im Stapel / Spielerzahl,
  * in Runde n hat jeder n Karten.
  */
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
+const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 12;
@@ -12,8 +13,8 @@ export const MAX_OFFICIAL_PLAYERS = 6;
 
 const CARDS = 60;
 
-/** Karten im Stapel: mit den Sonderkarten der Jubiläumsausgaben sind es mehr. */
-const cardCount = (options) => CARDS + (options && options.specialCards ? options.extraCards : 0);
+/** Karten, die für die Rundenzahl zählen: Sonderkarten nur, wenn so viele Runden wie möglich gespielt werden. */
+const cardCount = (options) => CARDS + (options && options.maxRounds ? options.extraCards : 0);
 
 /** Rundenzahl = abgerundet(Karten / Spielerzahl). 60 Karten: 3→20, 4→15, 5→12, 6→10; 69 Karten: 3→23, 4→17, 5→13, 6→11. */
 export function roundCount(numPlayers, cards = CARDS) {
@@ -36,11 +37,24 @@ export function bidSumConflict(bids, round) {
   return sum(bids) === round;
 }
 
+/** Rundenzahl zur Wahl auf dem Startbildschirm. null, solange es nichts zu wählen gibt. */
+function roundChoices(options, numPlayers) {
+  if (numPlayers < MIN_PLAYERS || numPlayers > MAX_PLAYERS) return null;
+  const normal = roundCount(numPlayers);
+  const most = roundCount(numPlayers, CARDS + options.extraCards);
+  return most === normal ? null : {
+    title: 'Wie viele Runden?',
+    choices: [
+      { value: false, label: `${normal} Runden`, note: 'normal' },
+      { value: true, label: `${most} Runden`, note: 'so viele wie möglich' },
+    ],
+    hint: `Für ${most} Runden müssen mindestens ${plural(most * numPlayers - CARDS, 'Sonderkarte', 'Sonderkarten')} im Stapel sein, egal welche.`,
+  };
+}
+
 function inRange(values, round) {
   return values.every((v) => Number.isInteger(v) && v >= 0 && v <= round);
 }
-
-const plural = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
 /* ---------- Sonderkarten der Jubiläumsausgaben (Schalter „specialCards“) ----------
  * Für den Punkteblock zählen nur zwei, beide haben einen Knopf bei den Stichen (extras):
@@ -90,17 +104,24 @@ export default {
       default: false,
     },
     {
+      id: 'maxRounds',
+      label: 'So viele Runden wie möglich',
+      description: 'Sonderkarten zählen als Karten mit, der Stapel reicht dann für mehr Runden.',
+      default: (saved) => saved.specialCards === true, // früher hing beides an einem Schalter: Dabei bleibt es bis zur ersten Änderung
+      setup: roundChoices,
+    },
+    {
       id: 'extraCards',
       type: 'number',
       label: 'Sonderkarten im Stapel',
-      description: (options, numPlayers) => 'Alle zählen, nicht nur Wolke und Bombe. '
+      description: (options, numPlayers) => 'Zähle alle, die ihr mitspielt. '
         + (numPlayers >= MIN_PLAYERS && numPlayers <= MAX_PLAYERS
           ? `${cardCount(options)} Karten reichen bei ${numPlayers} Spielern für ${roundCount(numPlayers, cardCount(options))} Runden.`
           : 'Mehr Karten reichen für mehr Runden.'),
       default: 9, // so viele liegen der Jubiläumsausgabe zum 30. Geburtstag bei
       min: 0, // 0 = normale Rundenzahl, so steht es auch mit Sonderkarten in der Anleitung
       max: 20,
-      when: (options) => options.specialCards,
+      when: (options) => options.maxRounds,
     },
   ],
 

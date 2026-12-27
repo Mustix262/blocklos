@@ -47,8 +47,8 @@ export function checkGameModule(game) {
     problems.push('minPlayers/maxPlayers ungültig');
   }
   for (const opt of game.options || []) {
-    if (typeof opt.id !== 'string' || typeof opt.label !== 'string' || !validOption(opt, opt.default)
-      || !['undefined', 'function'].includes(typeof opt.when)) {
+    if (typeof opt.id !== 'string' || typeof opt.label !== 'string' || !validOption(opt, resolve(opt.default, {}))
+      || ![opt.when, opt.setup].every((f) => ['undefined', 'function'].includes(typeof f))) {
       problems.push('Einstellung braucht id, label und default (true/false, bei type "number" eine Zahl von min bis max)');
     }
   }
@@ -117,11 +117,12 @@ function validOption(opt, value) {
   return typeof value === 'boolean';
 }
 
-/** Gespeicherte Einstellungen mit den Standardwerten des Spiels zusammenführen. */
+/** Gespeicherte Einstellungen mit den Standardwerten des Spiels zusammenführen (default darf darauf aufbauen). */
 export function gameOptions(game, stored) {
+  const saved = stored || {};
   const result = {};
   for (const opt of game.options) {
-    result[opt.id] = stored && validOption(opt, stored[opt.id]) ? stored[opt.id] : opt.default;
+    result[opt.id] = validOption(opt, saved[opt.id]) ? saved[opt.id] : resolve(opt.default, saved);
   }
   return result;
 }

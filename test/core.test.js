@@ -30,7 +30,7 @@ test('Kern: Spielerzahl wird gegen min/max geprüft', () => {
 });
 
 test('Kern: Einstellungen nutzen Standardwerte, auch für Unbrauchbares', () => {
-  const standard = { sumRule: false, specialCards: false, extraCards: 9 };
+  const standard = { sumRule: false, specialCards: false, maxRounds: false, extraCards: 9 };
   assert.deepEqual(gameOptions(wizard, undefined), standard);
   assert.deepEqual(gameOptions(wizard, { sumRule: true }), { ...standard, sumRule: true });
   assert.deepEqual(gameOptions(wizard, { extraCards: 6 }), { ...standard, extraCards: 6 });
@@ -39,10 +39,20 @@ test('Kern: Einstellungen nutzen Standardwerte, auch für Unbrauchbares', () => 
   assert.deepEqual(gameOptions(wizard, { sumRule: 1, specialCards: 'ja' }), standard);
 });
 
+test('Kern: ein Standardwert darf von den gespeicherten Einstellungen abhängen, eine eigene Wahl geht vor', () => {
+  const game = { options: [{ id: 'a', default: false }, { id: 'b', default: (saved) => saved.a === true }] };
+  assert.deepEqual(gameOptions(game, undefined), { a: false, b: false });
+  assert.deepEqual(gameOptions(game, { a: true }), { a: true, b: true });
+  assert.deepEqual(gameOptions(game, { a: true, b: false }), { a: true, b: false });
+  assert.deepEqual(gameOptions(game, { a: true, b: 'kaputt' }), { a: true, b: true });
+});
+
 test('Kern: Einstellungen werden geprüft (Schalter und Zahlen)', () => {
   const withOption = (change) => checkGameModule({ ...wizard, options: [{ ...wizard.options.find((o) => o.type === 'number'), ...change }] });
   assert.deepEqual(withOption({}), []);
-  for (const change of [{ default: 21 }, { default: true }, { min: undefined }, { max: '9' }, { label: 5 }, { when: true }, { type: undefined }]) {
+  for (const change of [{ default: 21 }, { default: true }, { min: undefined }, { max: '9' }, { label: 5 }, { when: true }, { setup: {} }, { type: undefined }]) {
     assert.ok(withOption(change).length > 0, JSON.stringify(change));
   }
+  assert.ok(withOption({ default: () => 21 }).length > 0);
+  assert.deepEqual(withOption({ default: () => 20 }), []);
 });

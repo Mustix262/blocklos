@@ -332,6 +332,8 @@ button { font: inherit; color: inherit; }
 .choices { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .btn.choice { flex: 1 1 auto; min-width: 76px; padding: var(--sp-2) var(--sp-3); overflow-wrap: anywhere; }
 .btn.choice[aria-pressed="true"] { background: var(--action); color: var(--action-ink); }
+.choice small { display: block; margin-top: 2px; font-size: var(--fs-sm); font-weight: 500; }
+.choices + .hint { margin: var(--sp-3) 0 0; }
 
 /* Leiste mit dem nächsten Schritt: bleibt am unteren Rand in Daumennähe */
 .dock {

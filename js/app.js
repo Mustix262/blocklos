@@ -278,6 +278,24 @@ function setupProblem() {
   return '';
 }
 
+/** Einstellungen, die man gleich beim Start wählen kann (option.setup), als Knöpfe nebeneinander. */
+function setupChoices() {
+  const g = game();
+  const o = core.gameOptions(g, opts());
+  return g.options.map((opt, idx) => {
+    const s = opt.setup && opt.setup(o, state.players.length);
+    return !s ? '' : `
+    <section>
+      <h2 id="setup-${idx}">${t(s.title)}</h2>
+      <div class="choices" role="group" aria-labelledby="setup-${idx}">${s.choices.map((c, k) => `
+        <button class="btn choice" data-action="setup-option" data-key="${idx}" data-i="${k}"
+          aria-pressed="${o[opt.id] === c.value}"><span>${t(c.label)}<small>${t(c.note)}</small></span></button>`).join('')}
+      </div>
+      <p class="hint">${t(s.hint)}</p>
+    </section>`;
+  }).join('');
+}
+
 function renderSetup() {
   const g = game();
   const count = state.players.length;
@@ -322,6 +340,7 @@ function renderSetup() {
       <button class="btn wide" data-action="add" ${count >= g.maxPlayers ? 'disabled' : ''}>${icon('plus')}Spieler hinzufügen</button>
       ${note ? warning(t(note)) : ''}
     </section>
+    ${setupChoices()}
     <div class="dock">
       <p class="status" id="setup-status"></p>
       <button class="btn primary wide" data-action="start" id="start-btn">Punkteblock starten</button>
@@ -579,13 +598,14 @@ function renderSettings() {
   mount(settingsBody, game().options.map((opt, idx) => `<div>${settingRow(opt, idx)}</div>`).join(''));
 }
 
-/** Einstellung ändern. Neu gezeichnet werden nur die Zeilen mit Zahlen, sonst ruckelt der angetippte Schalter. */
+/** Einstellung ändern. Im Dialog werden nur die Zeilen mit Zahlen neu gezeichnet, sonst ruckelt der angetippte Schalter. */
 function changeOption(idx, change) {
   const opt = game().options[idx];
   if (!opt) return;
   const o = core.gameOptions(game(), opts());
   state.options[state.gameId] = core.gameOptions(game(), { ...o, [opt.id]: change(o[opt.id]) });
   render();
+  if (!settingsDialog.open) return;
   game().options.forEach((other, i) => {
     if (other.type !== 'number') return;
     pendingTexts = [];
@@ -834,6 +854,11 @@ const actions = {
   },
   up(btn) { swap(Number(btn.dataset.i), -1); },
   down(btn) { swap(Number(btn.dataset.i), 1); },
+  'setup-option'(btn) {
+    const idx = Number(btn.dataset.key);
+    const shown = game().options[idx].setup(core.gameOptions(game(), opts()), state.players.length);
+    if (shown) changeOption(idx, () => shown.choices[Number(btn.dataset.i)].value);
+  },
 
   start() {
     if (setupProblem()) return;

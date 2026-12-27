@@ -32,7 +32,7 @@ des Originals. Hinweise in eigenen Worten schreiben, nicht aus der Anleitung.
 | `minPlayers`, `maxPlayers` | number | erlaubte Spielerzahl |
 | `rotationLabel` | string | Bezeichnung der rotierenden Rolle, z. B. `'Geber'` oder `'Startspieler'` |
 | `winner` | `'highest'` \| `'lowest'` | Gewinnregel |
-| `options` | Array | optionale Einstellungen: Schalter `{ id, label, description, default: false }` oder Zahlen `{ id, type: 'number', label, description, default: 9, min: 0, max: 20 }`. `when(options)` blendet eine Einstellung aus, solange sie keine Rolle spielt; `description` darf auch eine Funktion `(options, numPlayers)` sein |
+| `options` | Array | optionale Einstellungen: Schalter `{ id, label, description, default: false }` oder Zahlen `{ id, type: 'number', label, description, default: 9, min: 0, max: 20 }`. `when(options)` blendet eine Einstellung aus, solange sie keine Rolle spielt; `description` darf auch eine Funktion `(options, numPlayers)` sein, `default` eine Funktion der gespeicherten Einstellungen. `setup(options, numPlayers)` zeigt die Einstellung zusätzlich als Knöpfe auf dem Startbildschirm → `{ title, choices: [{ value, label, note }], hint }` oder `null` (nichts zu wählen) |
 | `steps` | Array | Eingabeschritte pro Runde (siehe unten) |
 | `validate(stepId, data, ctx)` | Funktion | Prüfung der Eingabe → `{ errors: [], warnings: [{ player?, text, onNext? }], info: '' }`. Fehler sperren das Weitergehen, Warnungen fragen nach. `onNext: true` = nicht schon während der Eingabe anzeigen, erst beim Weitertippen fragen |
 | `scoreRound(data, ctx)` | Funktion | Punkte der Runde → Array, ein Wert je Spieler |
